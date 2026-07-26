@@ -5,28 +5,10 @@
 
 namespace utility
 {
-    std::vector<int> get_lower_blocks(int block, int first_block)
-    {
-        std::vector<int> result;
-        while (block > first_block)
-        {
-            block--;
-            result.push_back(block);
-        }
-        return result;
-    }
+    std::vector<int> get_lower_blocks(int block, int first_block);
 
-    std::vector<int> get_higher_blocks(int block, int last_block)
-    {
+    std::vector<int> get_higher_blocks(int block, int last_block);
 
-        std::vector<int> result;
-        if (block < last_block)
-        {
-            block++;
-            result.push_back(block);
-        }
-        return result;
-    }
 
     template <class K, class V>
     std::vector<int> get_nearby_block(int block, std::map<K, V> const &block_wise_rooms)
@@ -63,16 +45,7 @@ namespace utility
         return result;
     }
 
-    bool is_age_lies_in_first_half_in_sorted_array(std::vector<Person> const &arr, Person const &p)
-    {
-        const auto first_half = arr.size() / 2;
-        int i = 0;
-        for (; i < arr.size() && arr[i].get_age() > p.get_age(); i++)
-        {
-        }
-
-        return i <= first_half;
-    }
+    bool is_age_lies_in_first_half_in_sorted_array(std::vector<Person> const &arr, Person const &p);
 
     // total count of values size in the map, from first to last key.
     template <class T>
@@ -98,9 +71,53 @@ namespace utility
         return total_size;
     }
 
-    void sort_as_per_age(std::vector<Person> &persons)
+    void sort_as_per_age(std::vector<Person> &persons);
+    
+
+    template <class T>
+    bool not_for_block(int age, T iter)
     {
-        std::sort(persons.begin(), persons.end(), [](auto first, auto second)
-                  { return first.get_age() < second.get_age(); });
+        // if first age is greater than first and last room age, then person not belong to this block
+        return iter->second.front().get_age() > age;
+    }
+
+    // returns the block number, in which the person should be accomodated as per his age.
+    // algorithm: find the block number where expected age is less than or equal.
+    // starting form the reverse iterator
+    template <class T>
+    int get_block_number_to_allocate_for_person_age(T first_iter, T end, int age)
+    {
+        T moving_iter = first_iter;
+        while (moving_iter != end && not_for_block(age, moving_iter))
+        {
+            moving_iter++;
+        }
+        if (moving_iter == end)
+        {
+            // this condition should never occur
+            std::string msg = "block not found for person age - " + std::to_string(age);
+            throw std::runtime_error("block not found for person age");
+
+            return -1;
+        }
+        return moving_iter->first;
+    }
+
+    template<class Iter, class MapIter>
+    MapIter pre_allocate_blocks(Iter start, MapIter room_blck, int block_count, int rooms_to_fill,
+    std::map<int, std::vector<Person>>& block_to_preallocate){
+        int total_pre_allocated = 0;
+        for(int i =0; i < block_count; i++){
+            const auto copy_size = std::min( static_cast<int>(rooms_to_fill - total_pre_allocated),
+                         static_cast<int>(room_blck->second.size()));
+            block_to_preallocate[room_blck->first].append_range(
+                    std::ranges::subrange(start, start + copy_size)
+            );
+            start = start + copy_size;
+            total_pre_allocated = total_pre_allocated + copy_size;
+            room_blck++;
+        }
+        return room_blck;
+
     }
 }
