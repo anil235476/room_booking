@@ -5,79 +5,27 @@
 #include "utility.h"
 
 class room_assignment_printer;
-/*
-algorithm for pre allocation.
-keep a map for pre allocated Person in each block as per rooms location.
-map<int, vector<Person>>
-pre allocation would be dividing blocks in 2 parts and allocating person as per their age.
 
-When ever, any person need to confirm allocation. then,
-room has to be put into alloted_rooms, and Person needed to be put into Person_alloted_to_rooms list.
-There would be no change in pre_allocated_person list as such.
-
-There would be one list of pre_unallocated_person list as well,
-which need to be bifurcated in two parts,
-first half, will be tried to be accomodated in the first half of blocks last two block.
-and if not found any room, then it will try to accomodate him in second half , intial 2 blocks.
-
-and same goes for second half of unallocated person list.
-
-
-therewould be some pre_unallocated_person list as well.
-when ever any person which is to be allocated found in the list.
-then that person is being put into
-
-then 
-*/
-
-template<class T>
-int total_values(std::map<int, T> arr, int first, int last){
-        auto start = arr.begin();
-        last = last - first;
-        while(first>0){
-            start++;
-            first--;
-        }
-
-        int total_size = 0;
-    
-        while (last > 0){
-
-           total_size = total_size + start->second.size();
-           last--;
-           start++;
-        }
-        return total_size;   
+template <class T>
+bool not_for_block(int age, T iter){
+    //if first age is greater than first and last room age, then person not belong to this block
+    return iter->second.front().get_age() > age && iter->second.back().get_age() > age;
 }
 
 //returns the block number, in which the person should be accomodated as per his age.
 //algorithm: find the block number where expected age is less than or equal.
 //starting form the reverse iterator 
-//FIXME: handle error case, when it return -1.
 template<class T>
 int get_block_number_to_allocate_for_person_age( T first_iter, T end, int age){
     T moving_iter = first_iter;
-    while(moving_iter != end && moving_iter->second.front().get_age() > age){
+    while(moving_iter != end && not_for_block(age, moving_iter)){
                 moving_iter++;
     }
-    if( moving_iter == end){
-        //std::string errror = "no block found for age = " + std::to_string(age);
-        return -1;
-       // throw std::runtime_error(errror);
-    }
+    return moving_iter == end?-1:moving_iter->first;
 
-   return moving_iter->first;
-   // return boundary_block;
-}
-
-void sort_as_per_age( std::vector<Person>& persons){
-         std::sort(persons.begin(), persons.end(), [](auto first, auto second){
-            return first.get_age() < second.get_age();
-        });
 }
 
 class RoomAllotmentEngine{
-    std::vector<Room> total_rooms{1,2,3,4,5,6,7,8,9};
     std::map<int, std::vector<Room>> block_wise_rooms; // unallotted room
     std::map<int, std::vector<Room>> alloted_rooms;    // todo: review this, i think not required this, can be handled
     // with taking parameter in Room itself which indicate if occupied or not
@@ -90,50 +38,27 @@ class RoomAllotmentEngine{
     friend class room_assignment_printer;
 
     private:
-     
+
      std::vector<int> find_expected_blocks(Person const& p){
-            //will return array of expected block to be allocated to this person 
-            //as on priority of age.
-            // it will array of three block, which is to be tried  for allocating room to person.
-            //first it will identify,in which block the person should be accomodted by 
-            //checking pre allocated first half and second half probablity 
-            //by comparing first half rooms last block age, if last block age of first half, 
-            // is greter than or equal to person, then, person will be allocated in first half of rooms.
-            //otherwise if his age is less than second half first block, then, he belongs to unallocated list.
-            // then it is checked, then person age should be check if he lies in first or second half of unallocated list.
-            //if lies in first half, then he should be accomodated in last 3 blocks of first half of blocks of rooms,
-            //if it lies in second half of unallocated person, then he should be accomodated in last 3 blocks 
-            //of the second half of the rooms' blocks.
-
-            //in case of exact match of the first or second half of allocation,
-            //then block of exact match and immediate 2 blocks should be sent back
-            // if his block lies on boundary, then next two blocks should be sent back.
-
-
-            //check first first half, if person age is less than equual to last block pre allocated 
-            //person age, then he should be accomodated in first half of the blocks.
+        
+           
+            auto start = this->pre_allocated_first_half.crbegin();
+            auto end = this->pre_allocated_first_half.crend();
             if(!this->pre_allocated_first_half.empty() 
             && 
             this->pre_allocated_first_half.crbegin()->second.front().get_age() >= p.get_age())
-            {
-                 const auto ret =  get_block_number_to_allocate_for_person_age(this->pre_allocated_first_half.crbegin(),
-                 this->pre_allocated_first_half.crend(), p.get_age());
-                 const auto block = ret == -1?this->pre_allocated_first_half.crbegin()->first:ret;
-                 const auto block_list = utility::get_nearby_block(block, this->block_wise_rooms);
-                 return block_list;
+            { 
+                //already allocated required variable start and end for this
+                 //check first first half, if person age is less than equual to last block pre allocated 
+                //person age, then he should be accomodated in first half of the blocks.
             }
-            //check if second half pre allocated first block age is less than or equal to person age,
-            // then he should be accomodated in second half of the blocks.
             else if(!this->pre_allocated_second_half.empty()
             && 
             this->pre_allocated_second_half.cbegin()->second.front().get_age() <= p.get_age()){
-                //find the blocks in the second half
-                const auto ret =  get_block_number_to_allocate_for_person_age(this->pre_allocated_second_half.crbegin(),
-                 this->pre_allocated_second_half.crend(), p.get_age());
-                 const auto block = ret == -1?this->pre_allocated_second_half.cbegin()->first:ret;
-                 const auto block_list = utility::get_nearby_block(block, this->block_wise_rooms);
-                 return block_list;
-
+                start = this->pre_allocated_second_half.crbegin();
+                end = this->pre_allocated_second_half.crend();
+                //check if second half pre allocated first block age is less than or equal to person age,
+            // then he should be accomodated in second half of the blocks.
             }else{
                  //block should be found in first half if age lies in the first half of unallocated array,
                 //else in second half~
@@ -147,6 +72,13 @@ class RoomAllotmentEngine{
                 }
                 
             }
+
+            //for the first and second half, find the block number where person should be accomodated as per his age.
+            const auto ret =  get_block_number_to_allocate_for_person_age(start, end, p.get_age());
+            const auto block = ret == -1?start->first:ret;
+            const auto block_list = utility::get_nearby_block(block, this->block_wise_rooms);
+            return block_list;
+
      }
 
 public:
@@ -157,12 +89,12 @@ public:
     RoomAllotmentEngine(std::map<int, std::vector<Room>> const& block_wise_rooms, 
         std::vector<Person> booked_persons):
     RoomAllotmentEngine{block_wise_rooms}{
-                sort_as_per_age(booked_persons);
+                utility::sort_as_per_age(booked_persons);
                 const auto total_block = this->block_wise_rooms.size();
                 const auto first_half_block = total_block/2;
                 const auto second_half_block_count = total_block - first_half_block;
-                const auto first_half_rooms_count = total_values(this->block_wise_rooms, 0, first_half_block);
-                const auto second_half_rooms_count = total_values(this->block_wise_rooms, first_half_block, total_block);
+                const auto first_half_rooms_count = utility::total_values(this->block_wise_rooms, 0, first_half_block);
+                const auto second_half_rooms_count = utility::total_values(this->block_wise_rooms, first_half_block, total_block);
 
                 //now check, if persons are more than rooms count or less.
                 //in case of less persons or equal, lets fill the rooms from the upper bound.
@@ -208,7 +140,6 @@ public:
     }
 
     int assign_pre_allocated_room(Person const& person){
-    try{
             const auto blocks = this->find_expected_blocks(person);
             auto first = blocks.begin();
             auto last = blocks.end();
@@ -225,11 +156,6 @@ public:
             }
             not_allowed.push_back(person);
             return -1;
-        }
-        catch(std::exception const& e){
-            std::cout<<"exception occur in "<<person.get_name()<<" : "<<e.what()<<std::endl;
-            return -1;
-        }
 
     }
 };

@@ -3,6 +3,23 @@
 
 class room_assignment_printer{
     public:
+    static void print_preallocated_rooms(RoomAllotmentEngine const& engine){
+        std::cout<<"pre allocated first half\n";
+        int room_count = 1;
+        for(auto const& i : engine.pre_allocated_first_half){
+            std::cout<<"block - "<<i.first<<'\n';
+            for(auto const& j : i.second){
+                std::cout<<"name = "<<j.get_name()<<", age = "<<j.get_age()<< "room - "<<room_count++<<"\n";
+            }
+        }
+        std::cout<<"pre allocated second half\n";
+        for(auto const& i : engine.pre_allocated_second_half){
+            std::cout<<"block - "<<i.first<<'\n';
+            for(auto const& j : i.second){
+                std::cout<<"name = "<<j.get_name()<<", age = "<<j.get_age()<< "room - "<<room_count++<<"\n";
+            }
+        }
+    }
     static void print_alloted_rooms(RoomAllotmentEngine const& engine){
         for(auto const i : engine.Person_allotted_to_rooms){
             const auto n = i.first.get_number();
