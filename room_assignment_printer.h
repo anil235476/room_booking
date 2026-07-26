@@ -1,0 +1,23 @@
+#pragma once
+#include "room_assignment_engine.h"
+
+class room_assignment_printer{
+    public:
+    static void print_alloted_rooms(RoomAllotmentEngine const& engine){
+        for(auto const i : engine.Person_allotted_to_rooms){
+            const auto n = i.first.get_number();
+            const auto name = i.second.get_name();
+            std::cout<<"room - "<<n;
+            std::cout<<", name - "<<name<<", age - "<< i.second.get_age()<<'\n';
+            // std::cout<<"unalloted room blocks"<<block_wise_rooms.size()<<'\n';
+            //std::cout<<"Room: "<<i.first.get_number()<<", name = "<<i.second.get_name()>>"\n";
+        }
+        std::cout<<"not allocated \n";
+        std::for_each(engine.not_allowed.begin(), engine.not_allowed.end(), 
+                [](const Person & v){
+                    std::cout<<"name = "<<v.get_name()<<", age = "<<v.get_age()<<"\n";
+                }
+        );
+    }
+
+};

@@ -2,7 +2,9 @@
 
 #include "person.h"
 #include <algorithm>
+#include "utility.h"
 
+class room_assignment_printer;
 /*
 algorithm for pre allocation.
 keep a map for pre allocated Person in each block as per rooms location.
@@ -45,34 +47,36 @@ int total_values(std::map<int, T> arr, int first, int last){
            last--;
            start++;
         }
-        return total_size;
-        
+        return total_size;   
 }
 
-
-
+//returns the block number, in which the person should be accomodated as per his age.
+//algorithm: find the block number where expected age is less than or equal.
+//starting form the reverse iterator 
+//FIXME: handle error case, when it return -1.
 template<class T>
-int make_blocks_list( T first_iter, T end, int age){
+int get_block_number_to_allocate_for_person_age( T first_iter, T end, int age){
     T moving_iter = first_iter;
     while(moving_iter != end && moving_iter->second.front().get_age() > age){
                 moving_iter++;
     }
+    if( moving_iter == end){
+        //std::string errror = "no block found for age = " + std::to_string(age);
+        return -1;
+       // throw std::runtime_error(errror);
+    }
 
-    
-
-    const int boundary_block = moving_iter != end?moving_iter->first:-1;
-    return boundary_block;
-    // while(--moving_iter != first_iter && ret.size() < 3){
-    //     ret.push_back(moving_iter->first);
-    // }
-    // if(ret.size() < 3){
-    //     ret.push_back(boundary_block);
-    // }
-    // return ret;
+   return moving_iter->first;
+   // return boundary_block;
 }
 
-class RoomAllotmentEngine
-{
+void sort_as_per_age( std::vector<Person>& persons){
+         std::sort(persons.begin(), persons.end(), [](auto first, auto second){
+            return first.get_age() < second.get_age();
+        });
+}
+
+class RoomAllotmentEngine{
     std::vector<Room> total_rooms{1,2,3,4,5,6,7,8,9};
     std::map<int, std::vector<Room>> block_wise_rooms; // unallotted room
     std::map<int, std::vector<Room>> alloted_rooms;    // todo: review this, i think not required this, can be handled
@@ -83,33 +87,10 @@ class RoomAllotmentEngine
     std::vector<Person> pre_unallocated_persons;
     std::vector<Person> not_allowed;
 
+    friend class room_assignment_printer;
+
     private:
-     void sort_as_per_age( std::vector<Person>& persons){
-         std::sort(persons.begin(), persons.end(), [](auto first, auto second){
-            return first.get_age() < second.get_age();
-        });
-     }
-
-     std::vector<int> get_nearby_block(int block) const{
-            
-            const int first_block = this->block_wise_rooms.cbegin()->first;
-            const int last_block = this->block_wise_rooms.crbegin()->first;
-            //returns the block with first as block, second as next higher, and third is lower if possible
-            if(block + 1 > last_block){
-                return {block, block-1, block-2};
-            }
-            else if(block -1 < first_block){
-                return {block, block+1, block+2};
-            }
-            else{
-                return {block, block+1, block-1};
-            }
-
-            
-     }
      
-
-
      std::vector<int> find_expected_blocks(Person const& p){
             //will return array of expected block to be allocated to this person 
             //as on priority of age.
@@ -129,76 +110,46 @@ class RoomAllotmentEngine
             // if his block lies on boundary, then next two blocks should be sent back.
 
 
-            //check first first half
+            //check first first half, if person age is less than equual to last block pre allocated 
+            //person age, then he should be accomodated in first half of the blocks.
             if(!this->pre_allocated_first_half.empty() 
             && 
             this->pre_allocated_first_half.crbegin()->second.front().get_age() >= p.get_age())
             {
-                 const auto block =  make_blocks_list(this->pre_allocated_first_half.crbegin(),
+                 const auto ret =  get_block_number_to_allocate_for_person_age(this->pre_allocated_first_half.crbegin(),
                  this->pre_allocated_first_half.crend(), p.get_age());
-                 const auto block_list = this->get_nearby_block(block);
+                 const auto block = ret == -1?this->pre_allocated_first_half.crbegin()->first:ret;
+                 const auto block_list = utility::get_nearby_block(block, this->block_wise_rooms);
                  return block_list;
-
-
             }
+            //check if second half pre allocated first block age is less than or equal to person age,
+            // then he should be accomodated in second half of the blocks.
             else if(!this->pre_allocated_second_half.empty()
             && 
             this->pre_allocated_second_half.cbegin()->second.front().get_age() <= p.get_age()){
                 //find the blocks in the second half
-                const auto block =  make_blocks_list(this->pre_allocated_second_half.crbegin(),
+                const auto ret =  get_block_number_to_allocate_for_person_age(this->pre_allocated_second_half.crbegin(),
                  this->pre_allocated_second_half.crend(), p.get_age());
-                 const auto block_list = this->get_nearby_block(block);
+                 const auto block = ret == -1?this->pre_allocated_second_half.cbegin()->first:ret;
+                 const auto block_list = utility::get_nearby_block(block, this->block_wise_rooms);
                  return block_list;
 
             }else{
                  //block should be found in first half if age lies in the first half of unallocated array,
                 //else in second half~
-                auto position = std::lower_bound(this->pre_unallocated_persons.begin(), this->pre_unallocated_persons.end(),
-                p,
-                [](auto const& first, auto const& second){
-                    return first.get_age() < second.get_age();
-                }
-                );
-                const auto position_i = std::distance(this->pre_unallocated_persons.begin(), position);
-                if(position_i <=  this->pre_unallocated_persons.size()/2){
+                if(utility::is_age_lies_in_first_half_in_sorted_array(this->pre_unallocated_persons, p)){
                     //element lies in first half
-                    std::vector<int> ret;
-                    auto first =  this->pre_allocated_first_half.crbegin();
-                    auto last = this->pre_allocated_first_half.crend();
-                    while(first != last && ret.size() < 3){
-                        ret.push_back(first->first);
-                        first++;
-                    }
-                    return ret;
+                    const auto block_list = utility::get_nearby_block(this->pre_allocated_first_half.crbegin()->first, this->block_wise_rooms);
+                    return block_list;
                 }else{
-                    //element lies in second half
-                    std::vector<int> ret;
-                    auto first =  this->pre_allocated_second_half.begin();
-                    auto last = this->pre_allocated_second_half.end();
-                    while(first != last && ret.size() < 3){
-                        ret.push_back(first->first);
-                        first++;
-                    }
-                    return ret;
+                     const auto block_list = utility::get_nearby_block(this->pre_allocated_second_half.cbegin()->first, this->block_wise_rooms);
+                    return block_list;
                 }
-               
+                
             }
-
      }
 
-
-
 public:
-    RoomAllotmentEngine()
-    {
-        int const no_block = 2;
-        int const rooms_each_block = 4;
-        for(int i = 0; i < no_block; i++){
-            for(int j = 0; j < rooms_each_block; j++){
-                this->block_wise_rooms[i].push_back(this->total_rooms[i*no_block + j]);
-            }
-        }
-    }
     RoomAllotmentEngine(std::map<int, std::vector<Room>> const& block_wise_rooms):
     block_wise_rooms{block_wise_rooms}{}
 
@@ -206,7 +157,7 @@ public:
     RoomAllotmentEngine(std::map<int, std::vector<Room>> const& block_wise_rooms, 
         std::vector<Person> booked_persons):
     RoomAllotmentEngine{block_wise_rooms}{
-                this->sort_as_per_age(booked_persons);
+                sort_as_per_age(booked_persons);
                 const auto total_block = this->block_wise_rooms.size();
                 const auto first_half_block = total_block/2;
                 const auto second_half_block_count = total_block - first_half_block;
@@ -243,7 +194,6 @@ public:
                     this->pre_unallocated_persons.push_back(*second_iterator);
                     second_iterator++;
                 }
-
                  //now fill in first half of pre allocated room
                 while(second_iterator != booked_persons.crend()){
                     
@@ -255,93 +205,31 @@ public:
                 }
                 end_block_number++;
             }
-
     }
 
     int assign_pre_allocated_room(Person const& person){
-        const auto blocks = this->find_expected_blocks(person);
-        auto first = blocks.begin();
-        auto last = blocks.end();
+    try{
+            const auto blocks = this->find_expected_blocks(person);
+            auto first = blocks.begin();
+            auto last = blocks.end();
 
-        while(first != last){
-            if(this->block_wise_rooms[*first].size() > this->alloted_rooms[*first].size()){
-                //
-                const auto i = this->alloted_rooms[*first].size();
-                this->alloted_rooms[*first].push_back(this->block_wise_rooms[*first].at(i));
-                this->Person_allotted_to_rooms.push_back({std::pair{ this->block_wise_rooms[*first].at(i), person}}) ;
-                return this->block_wise_rooms[*first].at(i).get_number();
+            while(first != last){
+                if(this->block_wise_rooms[*first].size() > this->alloted_rooms[*first].size()){
+                    //
+                    const auto i = this->alloted_rooms[*first].size();
+                    this->alloted_rooms[*first].push_back(this->block_wise_rooms[*first].at(i));
+                    this->Person_allotted_to_rooms.push_back({std::pair{ this->block_wise_rooms[*first].at(i), person}}) ;
+                    return this->block_wise_rooms[*first].at(i).get_number();
+                }
+                first++;
             }
-            first++;
+            not_allowed.push_back(person);
+            return -1;
         }
-        not_allowed.push_back(person);
-        return -1;
-    }
-
-    // bool assign_room(std::vector<Person> persons){
-    //     //sort persons
-    //     this->sort_as_per_age(persons);
-    //     auto begin = persons.cbegin(); //start with lowest age person
-    //     auto end = persons.crbegin(); //starts with higher age person
-
-    //     while( !begin->is_same(*end)){
-    //         this->assign_room(*begin);
-    //         this->assign_from_last_block(*end);
-    //         begin++; 
-    //         end++;
-
-    //     }
-    //     return true;
-    // }
-
-    int assign_from_last_block( Person person){
-        for (auto i = this->block_wise_rooms.rbegin(); i != this->block_wise_rooms.rend(); ++i)
-        {
-            auto room = i->second.back();
-            i->second.pop_back();
-            this->alloted_rooms[i->first].push_back(room);
-            this->Person_allotted_to_rooms.push_back({std::pair{ room, person}}) ;
-            if (i->second.empty())
-            {
-                this->block_wise_rooms.erase(i->first);
-            }
-
-            return room.get_number();
+        catch(std::exception const& e){
+            std::cout<<"exception occur in "<<person.get_name()<<" : "<<e.what()<<std::endl;
+            return -1;
         }
-        return 0;
-    }
 
-    // int assign_room(Person person)
-    // {
-    //     for (auto i = this->block_wise_rooms.begin(); i != this->block_wise_rooms.end(); ++i)
-    //     {
-    //         auto room = i->second.back();
-    //         i->second.pop_back();
-    //         this->alloted_rooms[i->first].push_back(room);
-    //         this->Person_allotted_to_rooms.push_back({std::pair{ room, person}}) ;
-    //         if (i->second.empty())
-    //         {
-    //             this->block_wise_rooms.erase(i);
-    //         }
-
-    //         return room.get_number();
-    //     }
-    //     return 0;
-    // }
-
-    void print_alloted_rooms() const{
-        for(auto const i : this->Person_allotted_to_rooms){
-            const auto n = i.first.get_number();
-            const auto name = i.second.get_name();
-            std::cout<<"room - "<<n;
-            std::cout<<", name - "<<name<<", age - "<< i.second.get_age()<<'\n';
-            // std::cout<<"unalloted room blocks"<<block_wise_rooms.size()<<'\n';
-            //std::cout<<"Room: "<<i.first.get_number()<<", name = "<<i.second.get_name()>>"\n";
-        }
-        std::cout<<"not allocated \n";
-        std::for_each(not_allowed.begin(), not_allowed.end(), 
-        [](const Person & v){
-            std::cout<<"name = "<<v.get_name()<<", age = "<<v.get_age()<<"\n";
-        }
-    );
     }
 };
