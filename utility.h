@@ -1,14 +1,14 @@
 #pragma once
 #include <vector>
 #include <map>
-#include "person.h"
+//#include "person.h"
 
 namespace utility
 {
     std::vector<int> get_lower_blocks(int block, int first_block);
 
     std::vector<int> get_higher_blocks(int block, int last_block);
-
+    std::string to_lower(std::string const& str);
 
     template <class K, class V>
     std::vector<int> get_nearby_block(int block, std::map<K, V> const &block_wise_rooms)
@@ -45,7 +45,6 @@ namespace utility
         return result;
     }
 
-    bool is_age_lies_in_first_half_in_sorted_array(std::vector<Person> const &arr, Person const &p);
 
     // total count of values size in the map, from first to last key.
     template <class T>
@@ -71,7 +70,7 @@ namespace utility
         return total_size;
     }
 
-    void sort_as_per_age(std::vector<Person> &persons);
+    // void sort_as_per_age(std::vector<Person> &persons);
     
 
     template <class T>
@@ -103,21 +102,21 @@ namespace utility
         return moving_iter->first;
     }
 
-    template<class Iter, class MapIter>
-    MapIter pre_allocate_blocks(Iter start, MapIter room_blck, int block_count, int rooms_to_fill,
-    std::map<int, std::vector<Person>>& block_to_preallocate){
-        int total_pre_allocated = 0;
-        for(int i =0; i < block_count; i++){
-            const auto copy_size = std::min( static_cast<int>(rooms_to_fill - total_pre_allocated),
-                         static_cast<int>(room_blck->second.size()));
-            block_to_preallocate[room_blck->first].append_range(
-                    std::ranges::subrange(start, start + copy_size)
-            );
-            start = start + copy_size;
-            total_pre_allocated = total_pre_allocated + copy_size;
-            room_blck++;
-        }
-        return room_blck;
+    // template<class Iter, class MapIter>
+    // MapIter pre_allocate_blocks(Iter start, MapIter room_blck, int block_count, int rooms_to_fill,
+    // std::map<int, std::vector<Person>>& block_to_preallocate){
+    //     int total_pre_allocated = 0;
+    //     for(int i =0; i < block_count; i++){
+    //         const auto copy_size = std::min( static_cast<int>(rooms_to_fill - total_pre_allocated),
+    //                      static_cast<int>(room_blck->second.size()));
+    //         block_to_preallocate[room_blck->first].append_range(
+    //                 std::ranges::subrange(start, start + copy_size)
+    //         );
+    //         start = start + copy_size;
+    //         total_pre_allocated = total_pre_allocated + copy_size;
+    //         room_blck++;
+    //     }
+    //     return room_blck;
 
-    }
+    // }
 }

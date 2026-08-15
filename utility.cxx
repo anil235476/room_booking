@@ -1,5 +1,6 @@
 #include "utility.h"
 #include <algorithm>
+
 namespace utility{
     std::vector<int> get_lower_blocks(int block, int first_block)
     {
@@ -24,24 +25,14 @@ namespace utility{
         return result;
     }
 
-    
-    bool is_age_lies_in_first_half_in_sorted_array(std::vector<Person> const &arr, Person const &p)
-    {
-        const auto first_half = arr.size() / 2;
-        int i = 0;
-        for (; i < arr.size() && arr[i].get_age() > p.get_age(); i++)
-        {
+
+
+    std::string to_lower(std::string const& str){
+        std::string result;
+        for(auto c : str){
+            result.push_back(std::tolower(c));
         }
-
-        return i <= first_half;
+        return result;
     }
-
-   
-    void sort_as_per_age(std::vector<Person> &persons)
-    {
-        std::sort(persons.begin(), persons.end(), [](auto first, auto second)
-                  { return first.get_age() < second.get_age(); });
-    }
-
    
 }
