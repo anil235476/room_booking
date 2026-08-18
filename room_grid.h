@@ -136,10 +136,15 @@ class room_grid{
             parent->SetSizerAndFit(mainSizer);
         }
 
-    bool assign_room(int const room_number, std::string const name){
+    bool assign_room(int const room_number, std::string const name, bool to_remove=false){
         const auto index = find_block_index(room_number, this->m_buildingData);
         const auto roomIdx = find_room_index(room_number, this->m_buildingData[index].rooms);
          auto& targetRoom = m_buildingData[index].rooms[roomIdx];
+        if(to_remove){
+            targetRoom.occupantName = "";
+             targetRoom.buttonControl->SetLabel(wxString::Format("%s\n(Vacant)",targetRoom.occupantName));
+             return true;
+        }
         targetRoom.occupantName = name;
         targetRoom.buttonControl->SetLabel(wxString::Format("%s\n%s", targetRoom.roomNumber, targetRoom.occupantName));
         targetRoom.buttonControl->SetBackgroundColour(*wxLIGHT_GREY); //fixme: set font color black

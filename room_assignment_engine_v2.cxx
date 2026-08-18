@@ -7,6 +7,7 @@
 #include <print>
 #include <numeric>
 #include <cassert>
+#include <format>
 
 
     std::vector<int> RoomAllotmentEngine::find_expected_blocks(Person const& p) const{
@@ -21,6 +22,7 @@
            
      }
 
+     //FIXME: can be improved, see example of age 
      int RoomAllotmentEngine::find_block_number(int room_number) const{
         auto match_room = [room_number](const Room& room){
             return room.get_number() == room_number;
@@ -31,7 +33,8 @@
                 return block;
             }
         }
-        return -1;
+        const auto err = std::format("not able to find block for room = {0}", room_number);
+        throw std::runtime_error(err); 
      }
 
     RoomAllotmentEngine::RoomAllotmentEngine(std::map<int, std::vector<Room>> const& block_wise_rooms):
@@ -84,28 +87,6 @@
                 }
     }
 
-    int RoomAllotmentEngine::assign_pre_allocated_room(Person const& person){
-            const auto blocks = this->find_expected_blocks(person);
-            
-            auto first = blocks.begin();
-            auto last = blocks.end();
-
-            while(first != last){
-                if(this->block_wise_rooms[*first].size() > this->alloted_rooms[*first].size()){
-                    //
-                    const auto i = this->alloted_rooms[*first].size();
-                    this->alloted_rooms[*first].push_back(this->block_wise_rooms[*first].at(i));
-                    this->Person_allotted_to_rooms.push_back({std::pair{ this->block_wise_rooms[*first].at(i), person}}) ;
-                    return this->block_wise_rooms[*first].at(i).get_number();
-                }
-                first++;
-            }
-        
-           // throw std::runtime_error("person not allowed - name = " + person.get_name() + ", age = " + std::to_string(person.get_age()));
-            not_allowed.push_back(person);
-            return -1;
-
-    }
 
     //FIXME: this also  takes block and room number, block number is ignored.
     //but it is useful info for further processing.
@@ -134,7 +115,10 @@
 
     }
 
+
+
     int RoomAllotmentEngine::allocate_room(int block_number, int room_number, Person const& p){
+        
         //push_back only if room already not being allocated.
         auto match_room = [room_number](const Room& room){
             return room.get_number() == room_number;
@@ -142,33 +126,44 @@
         if(auto i = std::ranges::find_if(this->alloted_rooms[block_number], match_room );
              i == this->alloted_rooms[block_number].end() ){
                 this->alloted_rooms[block_number].push_back(room_number);
-                this->Person_allotted_to_rooms.push_back({std::pair{ room_number, p}}) ;
+                this->Person_allotted_to_rooms[room_number] = p;
         }else{
-            //room already allocated. check if it belongs to same person
-            auto person_match = [p](const std::pair<Room, Person> & v){
-                return v.second.is_same(p);
-            };
-            auto allocated_person = std::ranges::find_if(this->Person_allotted_to_rooms, person_match);
-            if(allocated_person != this->Person_allotted_to_rooms.end()){
-                allocated_person->second = p;
-            }else{
-                //no person allocated
-                this->Person_allotted_to_rooms.push_back({std::pair{ room_number, p}}) ;
-            }
+            std::println("it should not come here, alloted room block_number already has the room nuber");
+            assert(false);
+            throw std::runtime_error("it should not come here, alloted room block_number already has the room");
 
         }
         return 0;
        
     }
 
+    bool RoomAllotmentEngine::unallocate_room(int block_number, int room_number){
+        auto match_room = [room_number](const Room& room){
+            return room.get_number() == room_number;
+        };
+         // 2. Remove using a condition (Lambda)
+        auto ret_if = std::ranges::remove_if(this->alloted_rooms[block_number], match_room);
+        this->alloted_rooms[block_number].erase(ret_if.begin(), ret_if.end());
+        this->Person_allotted_to_rooms.erase(room_number);
+        return true;
+    }
+
+
+
     bool RoomAllotmentEngine::assign_room(Person const& person, int room_number){
+        if(Person_allotted_to_rooms.contains(room_number)){
+            std::println("room {} already allocated in assign room ", room_number);
+            //room number already alloted hence not required to allt further
+            // if it same person
+            if(Person_allotted_to_rooms[room_number].is_same(person)) {
+                return false;
+            }else{
+                const auto err = std::format("room number {}, assign to {}", room_number, Person_allotted_to_rooms[room_number].get_name());
+                throw std::runtime_error(err);
+            }
+        }
         //find the block for room
         const auto block = find_block_number(room_number);
-        if(block == -1){
-            //FIXME: handle error case
-            std::println("not able to find block for room = {0}", room_number);
-            return false;
-        }
         allocate_room(block, room_number, person);
         return true;
 
@@ -176,5 +171,13 @@
     }
 
      bool RoomAllotmentEngine::unassigned_room(int room_number){
-        return false; //FIXME: check if it is required. how to implment this here
+        
+         if(!Person_allotted_to_rooms.contains(room_number)){
+            std::println("room {} not allocated ", room_number);
+            return false;
+         }
+          //find the block for room
+        const auto block = find_block_number(room_number);
+        return unallocate_room(block, room_number);
+       
      }

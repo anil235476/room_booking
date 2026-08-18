@@ -4,6 +4,7 @@
 #include <fstream>
 #include <ranges>
 #include <print>
+#include <format>
 
  constexpr std::string file_path = "./allotment.csv";
 
@@ -48,20 +49,30 @@ public:
 
     allotment_handler():allotment_handler{file_path}{}
 
+    bool unallot_room(alloted_person const& p){
+         
+        const auto removed_item =  this->block_wise_alloted_persons.erase(p.room_number);
+        const auto success = removed_item > 0;
+        if(success){
+            flush_to_file();
+        }
+        return success;
+    }
+
     bool allot_room(alloted_person const& p){
+        if(this->block_wise_alloted_persons.contains(p.room_number)){
+            if(!block_wise_alloted_persons[p.room_number].is_same(p)){
+                const auto err = std::format("room is already allocated with different person {}", block_wise_alloted_persons[p.room_number].to_string());
+                throw std::runtime_error(err);
+            }
+            return false;
+        }
         const auto room_number = p.room_number;
         this->block_wise_alloted_persons[room_number] = p;
         flush_to_file();
         return true;
     }
     
-    bool allot_room(Person const& p, int room_number, std::string comments, bool is_chowki_required){
-        alloted_person ap{p};
-        ap.comments = comments;
-        ap.is_chowki_required = is_chowki_required;
-        this->block_wise_alloted_persons[room_number] = ap;
-        return true;
-    }
 
     const std::map<int, alloted_person>& get_alloted_persons() const{
         return block_wise_alloted_persons;

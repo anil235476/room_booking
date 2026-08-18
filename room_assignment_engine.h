@@ -13,7 +13,8 @@ private:
     std::map<int, std::vector<Room>> block_wise_rooms; // unallotted room
     std::map<int, std::vector<Room>> alloted_rooms;    // todo: review this, i think not required this, can be handled
     // with taking parameter in Room itself which indicate if occupied or not
-    std::vector<std::pair<Room, Person>> Person_allotted_to_rooms;
+    //std::vector<std::pair<Room, Person>> Person_allotted_to_rooms;
+    std::map<int, Person> Person_allotted_to_rooms;
     std::vector<Person> not_allowed;
     std::vector<int> allowed_age;
 
@@ -25,6 +26,7 @@ private:
      std::vector<int> find_expected_blocks(Person const& p) const;
      int find_block_number(int room_number) const;
      int allocate_room(int block_number, int room_number, Person const& p);
+     bool unallocate_room(int block_number, int room_number);
 
 public:
     RoomAllotmentEngine(std::map<int, std::vector<Room>> const& block_wise_rooms);
@@ -34,6 +36,6 @@ public:
         std::vector<Person> booked_persons);
     int get_pre_allocated_room(Person const& person) const;
     bool assign_room(Person const& person, int room_number);
-    int assign_pre_allocated_room(Person const& person);//FIXME: check this if required
     bool unassigned_room(int room_number);
+
 };

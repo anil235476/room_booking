@@ -14,8 +14,23 @@ private:
     wxTextCtrl *m_room;;
     wxTextCtrl *m_comments;
     wxButton* m_saveToFileButton; 
+    wxButton* m_cancle_button;
+    wxButton* m_unassigned_button;
+    auto get_saved_info() const{
+        const auto name =  m_nameValue->GetLabel();
+        const auto age = std::stoi(m_ageValue->GetLabel().ToStdString());
+        const auto conf = m_confValue->GetLabel();
+        const auto room = m_room->GetValue();
+        const auto comment = m_comments->GetValue();
+        return alloted_person{name.ToStdString(), age, conf.ToStdString(), 
+            std::stoi(room.ToStdString()), comment.ToStdString(), false };
+       
+        
+        //return name;
+    }
 
 public:
+
     InfoPanel(wxWindow *parent) : wxPanel(parent, wxID_ANY)
     {
         SetBackgroundColour(wxColour(128, 128, 128));
@@ -71,7 +86,10 @@ public:
         auto roomLabel = new wxStaticText(this, wxID_ANY, "Room:");
         roomLabel->SetFont(labelFont);
         m_room = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition, wxDefaultSize);
-
+        m_room->Bind(wxEVT_TEXT, [this](wxCommandEvent& event){
+            this->m_saveToFileButton->Show();
+            this->m_unassigned_button->Hide();
+        });
         gridSizer->Add(roomLabel, 0,
     wxALIGN_CENTER_VERTICAL | wxALIGN_RIGHT);       
         gridSizer->Add(m_room, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);  
@@ -87,26 +105,42 @@ public:
 
         wxBoxSizer* buttonSizer = new wxBoxSizer(wxHORIZONTAL);
         m_saveToFileButton = new wxButton(this, wxID_ANY, "Save");
+        m_cancle_button = new wxButton(this, wxID_ANY, "Cancel");
+        m_unassigned_button = new wxButton(this, wxID_ANY, "Unassign");
+
         buttonSizer->Add(m_saveToFileButton, 0,wxALL, 10);
+        buttonSizer->Add(m_unassigned_button, 0,wxALL, 10);
+         buttonSizer->Add(m_cancle_button, 0,wxALL, 10);
+
         sizer->Add(buttonSizer, 2, wxBOTTOM, 20);
 
         SetSizerAndFit(sizer);
 
         m_saveToFileButton->Bind(wxEVT_BUTTON, &InfoPanel::OnSaveToFile, this);
+        m_cancle_button->Bind(wxEVT_BUTTON, [this](wxCommandEvent& event){
+            this->Hide();
+            this->Layout();
+        });
+        m_unassigned_button->Bind(wxEVT_BUTTON, [this](wxCommandEvent& e){
+            wxThreadEvent*  event = new wxThreadEvent(wxEVT_THREAD, wxID_ANY); 
+            alloted_person alloted_person =  this->get_saved_info();
+            event->SetPayload(alloted_person);
+            event->SetInt(1);
+            //event->SetString("Direct message");
+            //GetParent()->QueueEvent(event); 
+            wxPostEvent(GetParent(), *event ); //fIxme: remove dynamice event
+            Hide();
+        });
     }
 
-    auto get_saved_info() const{
-        const auto name =  m_nameValue->GetLabel();
-        const auto age = std::stoi(m_ageValue->GetLabel().ToStdString());
-        const auto conf = m_confValue->GetLabel();
-        const auto room = m_room->GetValue();
-        const auto comment = m_comments->GetValue();
-        return alloted_person{name.ToStdString(), age, conf.ToStdString(), 
-            std::stoi(room.ToStdString()), comment.ToStdString(), false };
-       
-        
-        //return name;
+    void show(){
+         Show();
+         this->m_saveToFileButton->Hide();
+        this->m_unassigned_button->Hide();
+        //this->Layout();
     }
+
+   
 
     void OnSaveToFile(wxCommandEvent& event) {
        
@@ -119,21 +153,29 @@ public:
             //event->SetString("Direct message");
             //GetParent()->QueueEvent(event); 
             wxPostEvent(GetParent(), *event ); //fIxme: remove dynamice event
+            Hide();
            // this->post
             // Queues the event safely to the parent's event queue
            // wxPostEvent(this, event); 
         }
     }
-    void PopulatePersonInfo(const wxString &name, int age, const wxString &city, const wxString &confNo, int room)
+    void PopulatePersonInfo(const alloted_person& person, int room)
     {
         // Modify text content seamlessly using SetLabel()
-        m_nameValue->SetLabel(name);
+        m_nameValue->SetLabel(person.get_name());
        // m_ageValue->SetLabel(wxString::Format("%d years old", age));
-        m_ageValue->SetLabel(wxString::Format("%d", age));
-        m_cityValue->SetLabel(city);
-        m_confValue->SetLabel(confNo);
-        m_room->SetValue(wxString::Format("%d", room));
+        m_ageValue->SetLabel(wxString::Format("%d", person.get_age()));
+        m_cityValue->SetLabel(person.get_city());
+        m_confValue->SetLabel(person.get_conf_no());
+        m_room->ChangeValue(wxString::Format("%d", room));
         m_comments->Clear();
+        if(person.room_number == room){
+            m_saveToFileButton->Hide();
+            m_unassigned_button->Show();
+        }else{
+            m_saveToFileButton->Show();
+            m_unassigned_button->Hide();
+        }
 
         // Trigger layout recalculation in case the text lengths altered required spacing
         // this->Layout();

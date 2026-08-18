@@ -115,6 +115,7 @@ class ListView : public wxListCtrl
             infoSizer->Add(m_infoPanel, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
 
             parent->SetSizerAndFit(infoSizer);
+            m_infoPanel->Hide();
             // SetSizer(mainSizer);
         }
 
@@ -140,12 +141,9 @@ class ListView : public wxListCtrl
                                 : m_roomAllotmentEngine->get_pre_allocated_room(selectedPerson);
         
         std::print("Item room number: {0}", room);
-        m_infoPanel->PopulatePersonInfo(m_filteredItems[index].get_name(), 
-        m_filteredItems[index].get_age(),
-         m_filteredItems[index].get_city(),
-         m_filteredItems[index].get_conf_no(),
-        room
-        );
+       
+        m_infoPanel->show();
+        m_infoPanel->PopulatePersonInfo(m_filteredItems[index],room);
         event.Skip(); 
     }
 
