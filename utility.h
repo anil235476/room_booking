@@ -5,6 +5,11 @@
 
 namespace utility
 {
+
+    enum class Category{
+        student, sevak, special, special_support, not_allowed, pre_allocated
+    };
+
     std::vector<int> get_lower_blocks(int block, int first_block);
 
     std::vector<int> get_higher_blocks(int block, int last_block);
@@ -101,22 +106,4 @@ namespace utility
         }
         return moving_iter->first;
     }
-
-    // template<class Iter, class MapIter>
-    // MapIter pre_allocate_blocks(Iter start, MapIter room_blck, int block_count, int rooms_to_fill,
-    // std::map<int, std::vector<Person>>& block_to_preallocate){
-    //     int total_pre_allocated = 0;
-    //     for(int i =0; i < block_count; i++){
-    //         const auto copy_size = std::min( static_cast<int>(rooms_to_fill - total_pre_allocated),
-    //                      static_cast<int>(room_blck->second.size()));
-    //         block_to_preallocate[room_blck->first].append_range(
-    //                 std::ranges::subrange(start, start + copy_size)
-    //         );
-    //         start = start + copy_size;
-    //         total_pre_allocated = total_pre_allocated + copy_size;
-    //         room_blck++;
-    //     }
-    //     return room_blck;
-
-    // }
 }

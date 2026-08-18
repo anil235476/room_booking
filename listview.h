@@ -5,64 +5,39 @@
 #include <wx/srchctrl.h>
 #include "utility.h"
 #include <print>
+#include "info_panel.h"
+#include "room_assignment_engine.h"
+#include "room_block_helper.h"
+#include "allotment_handler.h"
 
 class ListView : public wxListCtrl
 {
     private:
-       // wxListView* m_listView;
+        InfoPanel* m_infoPanel;
+
         wxSearchCtrl* m_searchCtrl;
         std::vector<Person> m_allItems;
         std::vector<Person> m_filteredItems;
-
-        // void add_person_to_listview(const Person& person){
-        //     long index = m_listView->GetItemCount();
-        //     m_listView->InsertItem(index, person.get_name());
-        //     m_listView->SetItem(index, 1, person.is_male() ? "Male" : "Female");
-        //     m_listView->SetItem(index, 2, std::to_string(person.get_age()));
-        //     m_listView->SetItem(index, 3, person.get_city());
-        //     m_listView->SetItem(index, 4, person.get_state());
-        //     m_listView->SetItem(index, 5, person.get_conf_no());
-        // }
-
+        std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine;
 
     void refreshListView(){
 
-             // Tell the control how many rows it needs to display
-            //SetItemCount(m_filteredItems.size()); 
-            // Refresh the visual display
-            //Refresh();
              SetItemCount(m_filteredItems.size());
-             Refresh();
-            //RefreshItems(0, m_filteredItems.size());
-            // m_listView->DeleteAllItems();
-            // for(const auto& person : m_filteredItems){
-            //     add_person_to_listview(person);
-            // }
-           // m_listView->SetItemCount(m_filteredItems.size());
-            //m_listView->RefreshItems(0, m_filteredItems.size());
+
+             RefreshItems(0, m_filteredItems.size() - 1);
+             Update();
         }
 
     public:
 
         
-        void populateListView(const std::vector<Person> &persons){
+        void populateListView(const std::vector<Person> &persons, std::shared_ptr<RoomAllotmentEngine> engine){
             m_allItems = persons;
             m_filteredItems = persons;
             refreshListView();
-            // m_listView->DeleteAllItems();
-            // for(const auto& person : persons){
-            //     add_person_to_listview(person);
-            // }
-            // m_listView->DeleteAllItems();
-            // for (int i = 0; i < persons.size(); i++)
-            // {
-            //     m_listView->InsertItem(i, persons[i].get_name());
-            //     m_listView->SetItem(i, 1, persons[i].is_male() ? "Male" : "Female");
-            //     m_listView->SetItem(i, 2, std::to_string(persons[i].get_age()));
-            //     m_listView->SetItem(i, 3, persons[i].get_city());
-            //     m_listView->SetItem(i, 4, persons[i].get_state());
-            //     m_listView->SetItem(i, 5, persons[i].get_conf_no());
-            // }
+            m_roomAllotmentEngine = engine;
+            
+            
         }
         
 
@@ -73,10 +48,6 @@ class ListView : public wxListCtrl
             m_searchCtrl->ShowCancelButton(true);
             m_searchCtrl->SetDescriptiveText(_("Search by item name..."));
 
-
-           // m_listView = new wxListView(parent, id, pos, size, style);
-           //virtual list control for better performance with large datasets
-           //m_listView = new wxListView(parent, id, pos, size, wxLC_REPORT | wxLC_VIRTUAL); 
            
             this->AppendColumn("Name");
             this->AppendColumn("Gender");
@@ -93,10 +64,6 @@ class ListView : public wxListCtrl
             SetupLayout(parent);
             BindEvents();
 
-            // wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
-            // sizer->Add(m_listView, 1, wxEXPAND | wxALL, 0);
-            // parent->SetSizerAndFit(sizer);
-           // populateListView();
         }
 
     private:
@@ -104,6 +71,11 @@ class ListView : public wxListCtrl
         {
             wxBoxSizer *mainSizer = new wxBoxSizer(wxVERTICAL);
             wxBoxSizer *filterBarSizer = new wxBoxSizer(wxHORIZONTAL);
+            m_infoPanel = new InfoPanel(parent);
+            //wxPanel *infoPanel = new wxPanel(parent, wxID_ANY);
+            //infoPanel->SetBackgroundColour(wxColour(0, 0, 128));
+            wxBoxSizer *infoSizer = new wxBoxSizer(wxHORIZONTAL);
+            //infoSizer->Add(infoPanel, 0, wxEXPAND | wxALL, 5);
 
             // Assemble filter bar layout
             filterBarSizer->Add(m_searchCtrl, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
@@ -113,8 +85,11 @@ class ListView : public wxListCtrl
             // Add filter bar and data display grid
             mainSizer->Add(filterBarSizer, 0, wxEXPAND | wxALL, 10);
             mainSizer->Add(this, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+     
+            infoSizer->Add(mainSizer, 1, wxEXPAND | wxALL, 0);
+            infoSizer->Add(m_infoPanel, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
 
-            parent->SetSizerAndFit(mainSizer);
+            parent->SetSizerAndFit(infoSizer);
             // SetSizer(mainSizer);
         }
 
@@ -122,37 +97,56 @@ class ListView : public wxListCtrl
             // UI Action connections
             m_searchCtrl->Bind(wxEVT_TEXT, &ListView::OnFilterChanged, this);
             m_searchCtrl->Bind(wxEVT_SEARCHCTRL_CANCEL_BTN, &ListView::OnSearchCancel, this);
-           
-
-            // Virtual List requirements: Pull cell values on demand
-         //   m_listView->Bind(wxEVT_LIST_CACHE_HINT, [](wxListEvent &WXUNUSED(event)) {});
-
-            // Bind dynamic lookup for specific row elements
-          //  this->Bind(wxEVT_COMMAND_LIST_ITEM_GET_TEXT, [this](wxListEvent &event)
-                    //   {
-            // long row = event.GetIndex();
-            // if (row < 0 || row >= static_cast<long>(m_filteredItems.size())) return;
-
-            // const auto& item = m_filteredItems[row];
-            // switch (event.GetColumn()) {
-            //     case 0: event.SetText(item.name); break;
-            //     case 1: event.SetText(item.category); break;
-            //     case 2: event.SetText(item.isActive ? _("Active") : _("Inactive")); break;
-            //     default: break;
-            // } }, m_listView->GetId());
+            // Bind the event directly to this derived class instance
+            Bind(wxEVT_LIST_ITEM_SELECTED, &ListView::OnItemSelected, this);
         }
 
-        virtual wxString OnGetItemText(long item, long column) const override {
-        if (item < 0 || item >= (long)m_filteredItems.size()) {
-            return wxEmptyString;
-        }
+       
 
-        const auto& currentItem = m_filteredItems[item];
-        if (column == 0) return currentItem.get_name();
-        //if (column == 1) return currentItem.category;
-        
-        return wxEmptyString;
+
+    void OnItemSelected(wxListEvent& event) {
+        long index = event.GetIndex();
+       
+        const auto &selectedPerson = m_filteredItems[index];
+         std::print("Item selected at index: {0}, age {1}", index, selectedPerson.get_age());
+        auto room = m_roomAllotmentEngine->get_pre_allocated_room(selectedPerson);
+        std::print("Item room number: {0}", room);
+        m_infoPanel->PopulatePersonInfo(m_filteredItems[index].get_name(), 
+        m_filteredItems[index].get_age(),
+         m_filteredItems[index].get_city(),
+         m_filteredItems[index].get_conf_no(),
+        room
+        );
+        event.Skip(); 
     }
+
+        //This renders on demand
+        virtual wxString OnGetItemText(long item, long column) const override
+        {
+            if (item < 0 || item >= (long)m_filteredItems.size())
+            {
+                return wxEmptyString;
+            }
+
+            const auto &currentItem = m_filteredItems[item];
+            switch (column)
+            {
+            case 0:
+                return currentItem.get_name();
+            case 1:
+                return currentItem.is_male() ? "Male" : "Female";
+            case 2:
+                return std::to_string(currentItem.get_age());
+            case 3:
+                return currentItem.get_city();
+            case 4:
+                return currentItem.get_state();
+            case 5:
+                return currentItem.get_conf_no();
+            default:
+                return wxEmptyString;
+            }
+        }
 
         void OnFilterChanged(wxCommandEvent &WXUNUSED(event))
         {
@@ -162,13 +156,13 @@ class ListView : public wxListCtrl
             //bool activeOnly = m_activeOnlyCheck->GetValue();
 
             m_filteredItems.clear();
-            //assert(false);
             std::print("Filtering with query: {0}", query.ToStdString());
             //throw std::runtime_error("query.ToStdString()");
             // Perform linear scanning match calculations
             for (const auto &item : m_allItems)
             {
-                if (!query.IsEmpty() && !utility::to_lower(item.get_name()).contains(query))
+                if (!query.IsEmpty() && !utility::to_lower(item.get_name()).contains(query) 
+                && !utility::to_lower(item.get_conf_no()).contains(query))
                 {
                     continue;
                 }
@@ -188,4 +182,6 @@ class ListView : public wxListCtrl
             OnFilterChanged(dummy); // Recompute data array
 
         }
+
+    
 };

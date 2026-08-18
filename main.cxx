@@ -6,6 +6,20 @@
 #include <wx/notebook.h> // Required header for wxNotebook
 
 #include "listview.h" 
+#include "room_grid.h"
+#include "rooms_csv_file_parser.h"
+#include <ranges>
+
+void test(){
+    
+// std::vector<int> nums = {10, 20, 30, 40};
+
+//     for (auto&& [prev, curr] : nums | std::views::adjacent<2>) {
+//         std::cout << "Prev: " << prev << ", Curr: " << curr << '\n';
+//     }
+
+}
+
 class MyApp : public wxApp
 {
 public:
@@ -23,9 +37,14 @@ private:
     void OnExit(wxCommandEvent& event);
     void OnAbout(wxCommandEvent& event);
     void OnOpen(wxCommandEvent& event);
+    void OnSaveToFile(wxThreadEvent& event);
+      
     std::unique_ptr<wxGrid> m_grid;
     wxPanel* m_panel;
     std::unique_ptr<ListView> m_listView;
+    std::unique_ptr<room_grid> m_rooms_view;
+    allotment_handler m_allotmentHandler; //may be we need to move it room ui only
+    std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine;
 };
  
 enum
@@ -36,81 +55,91 @@ enum
  
 bool MyApp::OnInit()
 {
+    test();
     MyFrame *frame = new MyFrame();
     frame->Show(true);
     return true;
 }
- 
+
+void print_alloted_persons(const allotment_handler& allotment ){
+    //FIXME: need to make it under debug flag
+    for(const auto& [room_no, persons]: allotment.get_alloted_persons()){
+        std::println("alloted person - room {0}, name -{1}, ", room_no, persons.get_name() );
+    }
+}
+
+void pre_fill_room_view(const allotment_handler& allotment, room_grid* room_view){
+    for(const auto& [room_no, person]: allotment.get_alloted_persons()){
+        room_view->assign_room(room_no, person.get_name());
+    }
+}
+
 MyFrame::MyFrame()
     : wxFrame(nullptr, wxID_ANY, "Hello World")
 {
 
+    assert(parse_file().size() == 9);
+
+    print_alloted_persons(this->m_allotmentHandler);
 
     // 1. Create a root panel to properly handle background color and layout
-        wxPanel* mainPanel = new wxPanel(this, wxID_ANY);
+    wxPanel *mainPanel = new wxPanel(this, wxID_ANY);
 
-        // 2. Instantiate the wxNotebook control
-        wxNotebook* notebook = new wxNotebook(mainPanel, wxID_ANY);
+    // 2. Instantiate the wxNotebook control
+    wxNotebook *notebook = new wxNotebook(mainPanel, wxID_ANY);
 
-        // 3. Create the first tab page content
-        wxPanel* tabOne = new wxPanel(notebook, wxID_ANY);
-       // wxStaticText* text1 = new wxStaticText(tabOne, wxID_ANY, "Welcome to Tab 1!", wxPoint(20, 20));
-        m_listView = std::make_unique<ListView>(tabOne, wxID_ANY, wxDefaultPosition, wxSize(400, 300));
-        // 4. Create the second tab page content
-        wxPanel* tabTwo = new wxPanel(notebook, wxID_ANY);
-        wxStaticText* text2 = new wxStaticText(tabTwo, wxID_ANY, "Welcome to Tab 2!", wxPoint(20, 20));
+    // 3. Create the first tab page content
+    wxPanel *tabOne = new wxPanel(notebook, wxID_ANY);
+    // wxStaticText* text1 = new wxStaticText(tabOne, wxID_ANY, "Welcome to Tab 1!", wxPoint(20, 20));
+    m_listView = std::make_unique<ListView>(tabOne, wxID_ANY, wxDefaultPosition, wxSize(400, 300));
+    // 4. Create the second tab page content
+    wxPanel *tabTwo = new wxPanel(notebook, wxID_ANY);
+    m_rooms_view = std::make_unique<room_grid>(tabTwo, parse_file());
+    pre_fill_room_view(this->m_allotmentHandler, m_rooms_view.get());
+    // wxStaticText* text2 = new wxStaticText(tabTwo, wxID_ANY, "Welcome to Tab 2!", wxPoint(20, 20));
 
-        // 5. Insert pages into the notebook container
-        notebook->AddPage(tabOne, "Student List");
-        notebook->AddPage(tabTwo, "Advanced Settings");
+    // 5. Insert pages into the notebook container
+    notebook->AddPage(tabOne, "Student List");
+    notebook->AddPage(tabTwo, "Room Allotment chart");
 
-        // 6. Automatically scale the notebook to fit the parent container via Sizers
-        wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
-        mainSizer->Add(notebook, 1, wxEXPAND | wxALL, 10);
-        mainPanel->SetSizer(mainSizer);
+    // 6. Automatically scale the notebook to fit the parent container via Sizers
+    wxBoxSizer *mainSizer = new wxBoxSizer(wxVERTICAL);
+    mainSizer->Add(notebook, 1, wxEXPAND | wxALL, 10);
+    mainPanel->SetSizer(mainSizer);
 
-    
     wxMenu *menuFile = new wxMenu;
     menuFile->Append(ID_Load_files, "&Load File\tCtrl-L", "Load excel file");
-                     
+
     menuFile->AppendSeparator();
     menuFile->Append(wxID_EXIT);
- 
+
     wxMenu *menuHelp = new wxMenu;
     menuHelp->Append(ID_About, "&About...\tCtrl-A", "About Hello World");
- 
+
     wxMenuBar *menuBar = new wxMenuBar;
     menuBar->Append(menuFile, "&File");
     menuBar->Append(menuHelp, "&Help");
- 
-    SetMenuBar( menuBar );
- 
+
+    SetMenuBar(menuBar);
+
     CreateStatusBar();
     SetStatusText("Welcome to wxWidgets!");
- 
+
     Bind(wxEVT_MENU, &MyFrame::OnOpen, this, ID_Load_files);
     Bind(wxEVT_MENU, &MyFrame::OnAbout, this, ID_About);
     Bind(wxEVT_MENU, &MyFrame::OnExit, this, wxID_EXIT);
 
-    // wxPanel* panel = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxSize(200, 100));
-    // panel->SetBackgroundColour(wxColour(100, 100, 200));
-
-
-    //  wxSizer* sizer = new wxBoxSizer(wxVERTICAL);
-    // // wxButton* aboutBtn = new wxButton(this, wxID_ANY, "Open File...");
-    // // aboutBtn->Bind(wxEVT_BUTTON, &MyFrame::OnOpen, this);
-    // sizer->Add(panel, 1, wxEXPAND | wxALL, 5);
-
-    // wxPanel* panel_bottom = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxSize(200, 100));
-    // panel_bottom->SetBackgroundColour(wxColour(100, 200, 100));
-    // sizer->Add(panel_bottom, 2, wxEXPAND | wxALL, 5);
-    // wxGridSizer* gridSizer = new wxGridSizer(1, 1, 0, 0);
-    // this->SetSizerAndFit(sizer);
-    // m_panel = panel;
-
-   
+    // this even come from info_panel UI
+    tabOne->Bind(wxEVT_THREAD, [this](wxThreadEvent &event)
+                 {
+                //const auto alloted_person =  this->m_infoPanel->get_saved_info();
+                const auto person = event.GetPayload<alloted_person>();
+                this->m_allotmentHandler.allot_room(person); //FIXME, this and next line seems to doing same functionality
+                this->m_roomAllotmentEngine->assign_room(person, person.room_number);
+                this->m_rooms_view->assign_room(person.room_number, person.get_name());
+                wxMessageBox(person.get_name(), "Success", wxOK | wxICON_INFORMATION, this); });
 }
- 
+
 void MyFrame::OnExit(wxCommandEvent& event)
 {
     Close(true);
@@ -124,11 +153,10 @@ void MyFrame::OnAbout(wxCommandEvent& event)
 }
  
 
-void MyFrame::OnOpen(wxCommandEvent& WXUNUSED(event))
-{
+void MyFrame::OnOpen(wxCommandEvent& WXUNUSED(event)){
     const auto persons = read_persons();
-    m_listView->populateListView(persons);
-    // m_grid.reset(openFile(m_panel));
-    //Centre();
-    
+    const auto rooms_block = generate_block_wise_room();
+    m_roomAllotmentEngine = std::make_shared<RoomAllotmentEngine>(rooms_block, persons);
+       
+    m_listView->populateListView(persons, m_roomAllotmentEngine); 
 }

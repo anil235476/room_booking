@@ -24,6 +24,7 @@ add_executable(room_allocation
 	utility.cxx
 	room_block_helper.cpp
 	FileDialog.cpp
+	room_csv_file_parser.cpp
 	)
 target_link_libraries(room_allocation 
 PRIVATE OpenXLSX::OpenXLSX
