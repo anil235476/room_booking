@@ -1,17 +1,24 @@
 #pragma once
 #include "person.h"
+#include <format>
 
 struct alloted_person : public Person{
 
     alloted_person() = default;
     alloted_person(Person const& p):Person{p}{}
 
-    alloted_person(std::string name, std::string conf, 
-        int room_number, std::string comments, bool is_chowki ):Person{name, int{}, conf, std::string{},
+    alloted_person(std::string name, int age, std::string conf, 
+        int room_number, std::string comments, bool is_chowki ):Person{name, age, conf, std::string{},
         std::string{},"male"},room_number{room_number}, comments{comments}, is_chowki_required{is_chowki}{
 
         }
-
+    std::string to_string() const{
+        return  std::format("name = {}, age = {}, conf = {}, room = {}", 
+                            this->get_name(), this->get_age(), this->get_conf_no(), this->room_no_str() );
+    }
+    std::string room_no_str() const{
+        return room_number > 0? std::to_string(room_number) :"";
+    }
     int room_number{-1};
     std::string comments;
     bool is_chowki_required{false};

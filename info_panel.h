@@ -97,11 +97,11 @@ public:
 
     auto get_saved_info() const{
         const auto name =  m_nameValue->GetLabel();
-        const auto age = m_ageValue->GetLabel();
+        const auto age = std::stoi(m_ageValue->GetLabel().ToStdString());
         const auto conf = m_confValue->GetLabel();
         const auto room = m_room->GetValue();
         const auto comment = m_comments->GetValue();
-        return alloted_person{name.ToStdString(), conf.ToStdString(), 
+        return alloted_person{name.ToStdString(), age, conf.ToStdString(), 
             std::stoi(room.ToStdString()), comment.ToStdString(), false };
        
         

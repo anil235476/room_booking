@@ -66,9 +66,8 @@ class Person{
     }
 
     bool is_same(Person const& other) const{
-        return other.age == this->age 
-               && other.name == this->name
-               && other.conf_no == this->conf_no; 
+        return (!conf_no.empty() && other.conf_no == this->conf_no) 
+        ||  (other.age == this->age && other.name == this->name);
     }
 
 };

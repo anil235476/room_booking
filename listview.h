@@ -16,28 +16,50 @@ class ListView : public wxListCtrl
         InfoPanel* m_infoPanel;
 
         wxSearchCtrl* m_searchCtrl;
-        std::vector<Person> m_allItems;
-        std::vector<Person> m_filteredItems;
+        std::vector<alloted_person> m_allItems;
+        std::vector<alloted_person> m_filteredItems;
         std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine;
+        std::shared_ptr<allotment_handler> m_allotmentHandler;
 
     void refreshListView(){
-
              SetItemCount(m_filteredItems.size());
-
-             RefreshItems(0, m_filteredItems.size() - 1);
+             if(!m_filteredItems.empty()){
+                RefreshItems(0, m_filteredItems.size() -1);
+             }
+             Refresh();
              Update();
         }
+    public:
+    void update_person_list(const alloted_person& person){
+
+        //check the data for alloted person and update
+        auto match = [person](const auto& v){
+            return person.is_same(v);
+        };
+        if(auto p = std::ranges::find_if(m_allItems, match ); p != m_allItems.end()){
+            std::println("update list adding to range {}", person.to_string());
+            *p = person;
+        }
+
+        if(auto p = std::ranges::find_if(m_filteredItems, match ); p != m_filteredItems.end()){
+            std::println("update list adding to range {}", person.to_string());
+            *p = person;
+        }
+        refreshListView();
+    }
+    
 
     public:
 
         
-        void populateListView(const std::vector<Person> &persons, std::shared_ptr<RoomAllotmentEngine> engine){
+        void populateListView(const std::vector<alloted_person> &persons, 
+            std::shared_ptr<RoomAllotmentEngine> engine,
+             std::shared_ptr<allotment_handler> alltoment_handler ){
             m_allItems = persons;
             m_filteredItems = persons;
             refreshListView();
             m_roomAllotmentEngine = engine;
-            
-            
+            m_allotmentHandler = alltoment_handler;
         }
         
 
@@ -50,17 +72,20 @@ class ListView : public wxListCtrl
 
            
             this->AppendColumn("Name");
-            this->AppendColumn("Gender");
-            this->AppendColumn("Age");
-            this->AppendColumn("City");
-            this->AppendColumn("State");
-            this->AppendColumn("Conf No");       
             this->SetColumnWidth(0, 150);
+            this->AppendColumn("Gender");
             this->SetColumnWidth(1, 100);
+            this->AppendColumn("Age");
             this->SetColumnWidth(2, 50);
+            this->AppendColumn("City");
             this->SetColumnWidth(3, 100);
-            this->SetColumnWidth(4, 100);
+            this->AppendColumn("State");
+             this->SetColumnWidth(4, 100);
+            this->AppendColumn("Conf No");   
             this->SetColumnWidth(5, 100); 
+            this->AppendColumn("Room"); 
+            this->SetColumnWidth(6, 50);      
+           
             SetupLayout(parent);
             BindEvents();
 
@@ -108,8 +133,12 @@ class ListView : public wxListCtrl
         long index = event.GetIndex();
        
         const auto &selectedPerson = m_filteredItems[index];
-         std::print("Item selected at index: {0}, age {1}", index, selectedPerson.get_age());
-        auto room = m_roomAllotmentEngine->get_pre_allocated_room(selectedPerson);
+        std::print("Item selected at index: {0}, age {1}", index, selectedPerson.get_age());
+        //FIXME: if selected person has room then , button shlould be there for updating.
+        const auto room = selectedPerson.room_number > 0? 
+                                selectedPerson.room_number
+                                : m_roomAllotmentEngine->get_pre_allocated_room(selectedPerson);
+        
         std::print("Item room number: {0}", room);
         m_infoPanel->PopulatePersonInfo(m_filteredItems[index].get_name(), 
         m_filteredItems[index].get_age(),
@@ -143,6 +172,8 @@ class ListView : public wxListCtrl
                 return currentItem.get_state();
             case 5:
                 return currentItem.get_conf_no();
+            case 6:
+                return currentItem.room_no_str();
             default:
                 return wxEmptyString;
             }
@@ -170,7 +201,7 @@ class ListView : public wxListCtrl
                 m_filteredItems.push_back(item);
             }
 
-            //refreshListView();
+            refreshListView();
             // Apply UI updates to the Virtual View safely
           
         }
@@ -182,6 +213,4 @@ class ListView : public wxListCtrl
             OnFilterChanged(dummy); // Recompute data array
 
         }
-
-    
 };

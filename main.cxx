@@ -43,7 +43,8 @@ private:
     wxPanel* m_panel;
     std::unique_ptr<ListView> m_listView;
     std::unique_ptr<room_grid> m_rooms_view;
-    allotment_handler m_allotmentHandler; //may be we need to move it room ui only
+    //allotment_handler m_allotmentHandler; //may be we need to move it room ui only
+    std::shared_ptr<allotment_handler> m_allotmentHandler = std::make_shared<allotment_handler>();
     std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine;
 };
  
@@ -61,15 +62,15 @@ bool MyApp::OnInit()
     return true;
 }
 
-void print_alloted_persons(const allotment_handler& allotment ){
+void print_alloted_persons(std::shared_ptr<allotment_handler> allotment ){
     //FIXME: need to make it under debug flag
-    for(const auto& [room_no, persons]: allotment.get_alloted_persons()){
+    for(const auto& [room_no, persons]: allotment->get_alloted_persons()){
         std::println("alloted person - room {0}, name -{1}, ", room_no, persons.get_name() );
     }
 }
 
-void pre_fill_room_view(const allotment_handler& allotment, room_grid* room_view){
-    for(const auto& [room_no, person]: allotment.get_alloted_persons()){
+void pre_fill_room_view(std::shared_ptr<allotment_handler> allotment, room_grid* room_view){
+    for(const auto& [room_no, person]: allotment->get_alloted_persons()){
         room_view->assign_room(room_no, person.get_name());
     }
 }
@@ -134,9 +135,10 @@ MyFrame::MyFrame()
                  {
                 //const auto alloted_person =  this->m_infoPanel->get_saved_info();
                 const auto person = event.GetPayload<alloted_person>();
-                this->m_allotmentHandler.allot_room(person); //FIXME, this and next line seems to doing same functionality
+                this->m_allotmentHandler->allot_room(person); //FIXME, this and next line seems to doing same functionality
                 this->m_roomAllotmentEngine->assign_room(person, person.room_number);
                 this->m_rooms_view->assign_room(person.room_number, person.get_name());
+                m_listView->update_person_list(person);
                 wxMessageBox(person.get_name(), "Success", wxOK | wxICON_INFORMATION, this); });
 }
 
@@ -154,9 +156,10 @@ void MyFrame::OnAbout(wxCommandEvent& event)
  
 
 void MyFrame::OnOpen(wxCommandEvent& WXUNUSED(event)){
-    const auto persons = read_persons();
+    const auto persons = read_persons(); 
     const auto rooms_block = generate_block_wise_room();
     m_roomAllotmentEngine = std::make_shared<RoomAllotmentEngine>(rooms_block, persons);
        
-    m_listView->populateListView(persons, m_roomAllotmentEngine); 
+    m_listView->populateListView(m_allotmentHandler->updated_with_alloted_person(persons),
+    m_roomAllotmentEngine, m_allotmentHandler); 
 }
