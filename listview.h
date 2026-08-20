@@ -9,6 +9,10 @@
 #include "room_assignment_engine.h"
 #include "room_block_helper.h"
 #include "allotment_handler.h"
+#include <functional>
+#include <wx/checkbox.h>
+#include <ranges>
+
 
 class ListView : public wxListCtrl
 {
@@ -20,15 +24,27 @@ class ListView : public wxListCtrl
         std::vector<alloted_person> m_filteredItems;
         std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine;
         std::shared_ptr<allotment_handler> m_allotmentHandler;
+        wxStaticText* m_countLabel; 
+        bool room_flag_checked{false};
+        bool chowki_flag_checked{false};
+        int m_sortColumn{-1};
+        bool m_sortAscending{true};
+
+    void update_count(size_t len){
+            wxString countStr = wxString::Format("Total : %ld", len);
+            m_countLabel->SetLabel(countStr);
+    }
 
     void refreshListView(){
-             SetItemCount(m_filteredItems.size());
+            const auto len = m_filteredItems.size();
+             SetItemCount(len);
              if(!m_filteredItems.empty()){
-                RefreshItems(0, m_filteredItems.size() -1);
+                RefreshItems(0, len -1);
              }
+             update_count(len);
              Refresh();
-             Update();
         }
+
     public:
     void update_person_list(const alloted_person& person){
 
@@ -57,6 +73,7 @@ class ListView : public wxListCtrl
              std::shared_ptr<allotment_handler> alltoment_handler ){
             m_allItems = persons;
             m_filteredItems = persons;
+            filter_checked_flags();
             refreshListView();
             m_roomAllotmentEngine = engine;
             m_allotmentHandler = alltoment_handler;
@@ -70,6 +87,7 @@ class ListView : public wxListCtrl
             m_searchCtrl->ShowCancelButton(true);
             m_searchCtrl->SetDescriptiveText(_("Search by item name..."));
 
+            m_countLabel = new wxStaticText(parent, wxID_ANY, "Total : 0");
            
             this->AppendColumn("Name");
             this->SetColumnWidth(0, 150);
@@ -101,9 +119,17 @@ class ListView : public wxListCtrl
             //infoPanel->SetBackgroundColour(wxColour(0, 0, 128));
             wxBoxSizer *infoSizer = new wxBoxSizer(wxHORIZONTAL);
             //infoSizer->Add(infoPanel, 0, wxEXPAND | wxALL, 5);
+            auto button = new wxCheckBox(parent, wxID_ANY, "Room Alloted" );
+            button->Bind(wxEVT_CHECKBOX, &ListView::onAllotedRoomFilter, this);
 
+             auto chowki = new wxCheckBox(parent, wxID_ANY, "Chowki" );
+            chowki->Bind(wxEVT_CHECKBOX, &ListView::onChowkiCheckFilter, this);
+         
             // Assemble filter bar layout
             filterBarSizer->Add(m_searchCtrl, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
+            filterBarSizer->Add(button, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
+             filterBarSizer->Add(chowki, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
+            filterBarSizer->Add(m_countLabel, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
             // filterBarSizer->Add(m_categoryFilter, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
             // filterBarSizer->Add(m_activeOnlyCheck, 0, wxALIGN_CENTER_VERTICAL);
 
@@ -125,10 +151,89 @@ class ListView : public wxListCtrl
             m_searchCtrl->Bind(wxEVT_SEARCHCTRL_CANCEL_BTN, &ListView::OnSearchCancel, this);
             // Bind the event directly to this derived class instance
             Bind(wxEVT_LIST_ITEM_SELECTED, &ListView::OnItemSelected, this);
+            Bind(wxEVT_LIST_COL_CLICK, &ListView::OnColumnClick, this);
         }
 
-       
+        bool filter_checked_flags()
+        {
+            //std::vector<alloted_person> iret;
+            if (room_flag_checked)
+            {
+                m_filteredItems = m_filteredItems |
+                                 std::ranges::views::filter([](const alloted_person &p)
+                                                             { return p.is_room_alloted(); })
+                                | std::ranges::to<std::vector<alloted_person>>();
+                                 
+            }
+            if(chowki_flag_checked){
 
+                m_filteredItems = m_filteredItems | std::ranges::views::filter([](const alloted_person &p)
+                                                             { return p.is_chowki_required(); })
+                                        |  std::ranges::to<std::vector<alloted_person>>();
+
+            }
+            bool const iRet = room_flag_checked || chowki_flag_checked;
+            
+            return iRet;
+        }
+
+        void onChowkiCheckFilter(wxCommandEvent &event){
+            chowki_flag_checked = event.IsChecked();
+           
+            if(!filter_checked_flags()){
+                m_filteredItems = m_allItems;
+            }
+            refreshListView();
+
+        }
+
+        void onAllotedRoomFilter(wxCommandEvent &event)
+        {
+            room_flag_checked = event.IsChecked();
+            std::println("check box cliked {}", room_flag_checked);
+            if(!filter_checked_flags()){
+                //unchecked case
+                m_filteredItems = m_allItems;
+            }
+            refreshListView();
+        }
+
+        void OnColumnClick(wxListEvent &event)
+        {
+            int col = event.GetColumn();
+            int valid_col[] = {0,3,5,6}; //valid index for name, city, confirmation naumber, room number
+            if(!std::ranges::contains(valid_col, col)){
+                std::println("doesn't contains valid range {}", col);
+                return;
+            }
+            
+            // Toggle sort order direction
+            if (col == m_sortColumn)
+            {
+                m_sortAscending = !m_sortAscending;
+                std::ranges::reverse(m_filteredItems);
+                return;
+            }
+            else
+            {
+                m_sortColumn = col;
+                m_sortAscending = true;
+            }
+             auto funct = [](int index){
+                switch(index){
+                    default:
+                    case 0: return std::mem_fn(&alloted_person::get_name);
+                    case 3: return std::mem_fn(&alloted_person::get_city);
+                    case 5: return std::mem_fn(&alloted_person::get_conf_no);
+                   // case 6: return std::mem_fn(&alloted_person::room_no_str);
+                   
+                }
+            }(col);
+            
+            std::ranges::sort(m_filteredItems, std::less<>{}, funct);
+
+            Refresh();
+        }
 
     void OnItemSelected(wxListEvent& event) {
         long index = event.GetIndex();
@@ -198,7 +303,8 @@ class ListView : public wxListCtrl
                 
                 m_filteredItems.push_back(item);
             }
-
+            
+            filter_checked_flags();
             refreshListView();
             // Apply UI updates to the Virtual View safely
           

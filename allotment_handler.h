@@ -19,7 +19,7 @@ bool flush_to_file(std::string const& path = file_path){
             return false;
         }
         for(auto const& [room_number, person] : block_wise_alloted_persons){
-            file<<room_number<<","<<person.get_name()<<","<<person.get_age()<<","<<person.get_conf_no()<<","<<person.is_chowki_required<<","<<person.comments<<std::endl;
+            file<<room_number<<","<<person.get_name()<<","<<person.get_age()<<","<<person.get_conf_no()<<","<<person.is_chowki_required()<<","<<person.comments<<std::endl;
         }
         file.close();
         return true;
