@@ -14,6 +14,11 @@
 #include <ranges>
 
 
+ auto filter_room_filter = std::views::filter([](const alloted_person &p)
+                                                             { return p.is_room_alloted(); });
+ auto filter_chowki = std::views::filter([](const alloted_person &p)
+                                                             { return p.is_chowki_required(); });
+
 class ListView : public wxListCtrl
 {
     private:
@@ -26,6 +31,7 @@ class ListView : public wxListCtrl
         std::shared_ptr<allotment_handler> m_allotmentHandler;
         wxStaticText* m_countLabel; 
         bool room_flag_checked{false};
+       
         bool chowki_flag_checked{false};
         int m_sortColumn{-1};
         bool m_sortAscending{true};
@@ -35,10 +41,25 @@ class ListView : public wxListCtrl
             m_countLabel->SetLabel(countStr);
     }
 
+    size_t filtered_item_list_size() const{
+        if(room_flag_checked && chowki_flag_checked){
+            return std::ranges::distance(m_filteredItems | filter_room_filter | filter_chowki);
+        }
+        if(room_flag_checked){
+            return std::ranges::distance(m_filteredItems | filter_room_filter);
+        }
+        if(chowki_flag_checked){
+            return std::ranges::distance(m_filteredItems | filter_chowki);
+        }
+        return m_filteredItems.size();
+    }
+
+
     void refreshListView(){
-            const auto len = m_filteredItems.size();
+            
+            const auto len =   filtered_item_list_size();//m_filteredItems.size();
              SetItemCount(len);
-             if(!m_filteredItems.empty()){
+             if(len>0){
                 RefreshItems(0, len -1);
              }
              update_count(len);
@@ -73,7 +94,6 @@ class ListView : public wxListCtrl
              std::shared_ptr<allotment_handler> alltoment_handler ){
             m_allItems = persons;
             m_filteredItems = persons;
-            filter_checked_flags();
             refreshListView();
             m_roomAllotmentEngine = engine;
             m_allotmentHandler = alltoment_handler;
@@ -154,47 +174,15 @@ class ListView : public wxListCtrl
             Bind(wxEVT_LIST_COL_CLICK, &ListView::OnColumnClick, this);
         }
 
-        bool filter_checked_flags()
-        {
-            //std::vector<alloted_person> iret;
-            if (room_flag_checked)
-            {
-                m_filteredItems = m_filteredItems |
-                                 std::ranges::views::filter([](const alloted_person &p)
-                                                             { return p.is_room_alloted(); })
-                                | std::ranges::to<std::vector<alloted_person>>();
-                                 
-            }
-            if(chowki_flag_checked){
-
-                m_filteredItems = m_filteredItems | std::ranges::views::filter([](const alloted_person &p)
-                                                             { return p.is_chowki_required(); })
-                                        |  std::ranges::to<std::vector<alloted_person>>();
-
-            }
-            bool const iRet = room_flag_checked || chowki_flag_checked;
-            
-            return iRet;
-        }
-
         void onChowkiCheckFilter(wxCommandEvent &event){
             chowki_flag_checked = event.IsChecked();
-           
-            if(!filter_checked_flags()){
-                m_filteredItems = m_allItems;
-            }
             refreshListView();
-
         }
 
         void onAllotedRoomFilter(wxCommandEvent &event)
         {
             room_flag_checked = event.IsChecked();
             std::println("check box cliked {}", room_flag_checked);
-            if(!filter_checked_flags()){
-                //unchecked case
-                m_filteredItems = m_allItems;
-            }
             refreshListView();
         }
 
@@ -235,10 +223,26 @@ class ListView : public wxListCtrl
             Refresh();
         }
 
+      const alloted_person& get_index_item(long index) const{
+        if(room_flag_checked && chowki_flag_checked){
+             auto subview =  m_filteredItems | filter_room_filter | filter_chowki | std::views::drop(index);
+            return *std::ranges::begin(subview);
+        }
+        if(room_flag_checked){
+            auto subview =  m_filteredItems | filter_room_filter | std::views::drop(index);
+            return *std::ranges::begin(subview);
+        }
+        if(chowki_flag_checked){
+            auto subview =  m_filteredItems | filter_chowki | std::views::drop(index);
+            return *std::ranges::begin(subview);
+        }
+        return m_filteredItems[index];
+    }
+
     void OnItemSelected(wxListEvent& event) {
         long index = event.GetIndex();
        
-        const auto &selectedPerson = m_filteredItems[index];
+        const auto &selectedPerson = get_index_item(index);//m_filteredItems[index];
         std::print("Item selected at index: {0}, age {1}", index, selectedPerson.get_age());
         //FIXME: if selected person has room then , button shlould be there for updating.
         const auto room = selectedPerson.room_number > 0? 
@@ -248,7 +252,7 @@ class ListView : public wxListCtrl
         std::print("Item room number: {0}", room);
        
         m_infoPanel->show();
-        m_infoPanel->PopulatePersonInfo(m_filteredItems[index],room);
+        m_infoPanel->PopulatePersonInfo(selectedPerson,room);
         event.Skip(); 
     }
 
@@ -260,7 +264,7 @@ class ListView : public wxListCtrl
                 return wxEmptyString;
             }
 
-            const auto &currentItem = m_filteredItems[item];
+            const auto &currentItem = get_index_item(item);//m_filteredItems[item];
             switch (column)
             {
             case 0:
@@ -285,9 +289,6 @@ class ListView : public wxListCtrl
         void OnFilterChanged(wxCommandEvent &WXUNUSED(event))
         {
             wxString query = m_searchCtrl->GetValue().Lower();
-            //int catSelection = m_categoryFilter->GetSelection();
-           // wxString catFilter = (catSelection > 0) ? m_categoryFilter->GetString(catSelection) : "";
-            //bool activeOnly = m_activeOnlyCheck->GetValue();
 
             m_filteredItems.clear();
             std::print("Filtering with query: {0}", query.ToStdString());
@@ -304,7 +305,6 @@ class ListView : public wxListCtrl
                 m_filteredItems.push_back(item);
             }
             
-            filter_checked_flags();
             refreshListView();
             // Apply UI updates to the Virtual View safely
           
