@@ -60,17 +60,18 @@ public:
     }
 
     bool allot_room(alloted_person const& p){
+        bool iRet = true;
         if(this->block_wise_alloted_persons.contains(p.room_number)){
             if(!block_wise_alloted_persons[p.room_number].is_same(p)){
                 const auto err = std::format("room is already allocated with different person {}", block_wise_alloted_persons[p.room_number].to_string());
                 throw std::runtime_error(err);
             }
-            return false;
+            iRet =  false;
         }
         const auto room_number = p.room_number;
         this->block_wise_alloted_persons[room_number] = p;
         flush_to_file();
-        return true;
+        return iRet;
     }
     
 

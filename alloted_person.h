@@ -28,6 +28,14 @@ struct alloted_person : public Person{
         return is_chowki;
     }
 
+    bool is_server() const{
+        return this->get_conf_no().starts_with('S');
+    }
+
+    bool is_new() const{
+        return this->get_conf_no().starts_with('N');
+    }
+
     int room_number{-1};
     std::string comments;
     bool is_chowki{false};

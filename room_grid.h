@@ -5,10 +5,13 @@
 #include "room.h"
 #include <string>
 #include <ranges>
+#include <wx/choicdlg.h>
+#include "room_assignment_engine.h"
+#include <wx/settings.h>
 
 // Data structure representing an individual room unit
 struct RoomUnit {
-    wxString roomNumber;
+    std::string roomNumber;
     wxString occupantName;
     wxButton* buttonControl; // Pointer to the widget representing this room visually
 };
@@ -20,11 +23,9 @@ struct RowBlock {
 }; 
 
 
-
-
 RoomUnit convert_to_room_unit(Room const& v){
     RoomUnit r;
-    r.roomNumber = std::to_string(v.number);
+    r.roomNumber = std::to_string(v.get_number());
     return r;
 }
 
@@ -43,7 +44,7 @@ auto find_block_index(int const room_number, std::vector<RowBlock> const& data){
     // for (auto const [index, bock] : std::views::enumerate(data)){
     for (auto [index, bock] : std::views::zip(std::views::iota(0), data)) {
       
-        const int highest_room_number = wxAtoi(bock.rooms.back().roomNumber);
+        const int highest_room_number = std::stoi(bock.rooms.back().roomNumber);
         if(room_number <= highest_room_number){
             return index;
         }
@@ -55,7 +56,7 @@ auto find_block_index(int const room_number, std::vector<RowBlock> const& data){
 auto find_room_index(int const room_number, std::vector<RoomUnit> const& rooms ){
     for (auto [index, room] : std::views::zip(std::views::iota(0), rooms)) {
       
-        const int highest_room_number = wxAtoi(room.roomNumber);
+        const int highest_room_number = std::stoi(room.roomNumber);
         if(room_number == highest_room_number){
             return index;
         }
@@ -70,9 +71,11 @@ class room_grid{
            // Map tracking which room data index belongs to which Button window ID
             // Key: Button ID, Value: std::pair<Row Index, Room Index>
         std::map<int, std::pair<size_t, size_t>> m_idToCoordinatesMap;
+         std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine;
     public:
-        room_grid(wxWindow* parent, const std::vector<room_block>& rooms_block)
-        :m_buildingData{convert_to(rooms_block)}
+        room_grid(wxWindow* parent, const std::vector<room_block>& rooms_block,
+        std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine)
+        :m_buildingData{convert_to(rooms_block)},m_roomAllotmentEngine{m_roomAllotmentEngine}
         {
             wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
              // Header Description Text
@@ -88,8 +91,8 @@ class room_grid{
         int currentButtonId = 10000;
 
         // 2. Build the UI layout by nesting horizontal row sizers within the root vertical container
-        for (size_t rowIdx = 0; rowIdx < m_buildingData.size(); ++rowIdx) {
-            auto& currentBlock = m_buildingData[rowIdx];
+        for (size_t blockIdx = 0; blockIdx < m_buildingData.size(); ++blockIdx) {
+            auto& currentBlock = m_buildingData[blockIdx];
 
             // Create a dedicated vertical section wrapper for each row block to contain its label and its rooms
             wxBoxSizer* sectionSizer = new wxBoxSizer(wxHORIZONTAL);
@@ -106,16 +109,34 @@ class room_grid{
 
             for (size_t roomIdx = 0; roomIdx < currentBlock.rooms.size(); ++roomIdx) {
                 auto& currentRoom = currentBlock.rooms[roomIdx];
-
+               
+                const auto& room_object =  m_roomAllotmentEngine->get_room(
+                     std::stoi(currentRoom.roomNumber) , blockIdx + 1);
+                std::string info{"(Vacant)"};
+                wxColor color = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE);
+                if(room_object.is_blocked_for_booking()){
+                    info = "(Blocked)"; 
+                    color = *wxRED;
+                }else if(room_object.is_server_room()){
+                    info = "(Server)";
+                    color = *wxLIGHT_GREY;
+                }
+                std::string room_number = currentRoom.roomNumber;
+                if(room_object.is_indian_toilet()){
+                    room_number = room_number + "(I)";
+                   
+                }
                 // Generate text label showing Room Code and current placement status
-                wxString initialButtonLabel = wxString::Format("%s\n(Vacant)", currentRoom.roomNumber);
+                wxString initialButtonLabel = wxString::Format("%s\n%s", room_number, info);
 
                 // Instantiate individual room element as a multi-line capable wxButton
                 currentRoom.buttonControl = new wxButton(parent, currentButtonId, initialButtonLabel, 
                                                          wxDefaultPosition, wxSize(100, 55), wxBU_EXACTFIT);
+                currentRoom.buttonControl->SetBackgroundColour(color);
+               // currentRoom.buttonControl->SetForegroundColour(wxColour(255, 0, 0));
 
                 // Register tracking entries into our indexing lookup table
-                m_idToCoordinatesMap[currentButtonId] = std::make_pair(rowIdx, roomIdx);
+                m_idToCoordinatesMap[currentButtonId] = std::make_pair(blockIdx, roomIdx);
 
                 //Bind click event handler specifically to this generated room ID
                 parent->Bind(wxEVT_BUTTON, &room_grid::OnRoomClicked, this, currentButtonId);
@@ -142,12 +163,13 @@ class room_grid{
          auto& targetRoom = m_buildingData[index].rooms[roomIdx];
         if(to_remove){
             targetRoom.occupantName = "";
-             targetRoom.buttonControl->SetLabel(wxString::Format("%s\n(Vacant)",targetRoom.occupantName));
+             targetRoom.buttonControl->SetLabel(wxString::Format("%s\n(Vacant)",targetRoom.roomNumber));
+             targetRoom.buttonControl->SetBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
              return true;
         }
         targetRoom.occupantName = name;
         targetRoom.buttonControl->SetLabel(wxString::Format("%s\n%s", targetRoom.roomNumber, targetRoom.occupantName));
-        targetRoom.buttonControl->SetBackgroundColour(*wxLIGHT_GREY); //fixme: set font color black
+        targetRoom.buttonControl->SetBackgroundColour(*wxCYAN); //fixme: set font color black
         //targetRoom.buttonControl->SetForegroundColour(*wxBLACK);
         //targetRoom.buttonControl->Refresh();
         return true;
@@ -160,32 +182,46 @@ class room_grid{
 
         // Cross-reference lookup coordinates to extract data context records seamlessly
         auto trackingLookup = m_idToCoordinatesMap.find(triggeredId);
-        if (trackingLookup != m_idToCoordinatesMap.end()) {
+        if (trackingLookup != m_idToCoordinatesMap.end())
+        {
             size_t rowIdx = trackingLookup->second.first;
             size_t roomIdx = trackingLookup->second.second;
 
-            auto& targetRoom = m_buildingData[rowIdx].rooms[roomIdx];
+            auto &targetRoom = m_buildingData[rowIdx].rooms[roomIdx];
 
-            // 3. Prompt user input using a native wxTextEntryDialog box frame interface wrapper
-            wxTextEntryDialog textDialog(nullptr, 
-                wxString::Format("Enter occupant name for Room %s:", targetRoom.roomNumber),
-                "Assign Room Occupancy Slot", 
-                targetRoom.occupantName);
+            wxArrayString choices;
+            choices.Add("Block");
+            choices.Add("Unblock");
 
-            if (textDialog.ShowModal() == wxID_OK) {
-                // Capture input data safely
-                targetRoom.occupantName = textDialog.GetValue();
-
-                // Update text string matrix configurations based on empty vs full attributes evaluation loops
-                if (targetRoom.occupantName.Trim().IsEmpty()) {
-                    targetRoom.buttonControl->SetLabel(wxString::Format("%s\n(Vacant)", targetRoom.roomNumber));
-                } else {
-                    targetRoom.buttonControl->SetLabel(wxString::Format("%s\n%s", targetRoom.roomNumber, targetRoom.occupantName));
+            // Create the single choice dialog
+            wxSingleChoiceDialog dialog(
+                nullptr,
+                "Please Select Option:",
+                "Select",
+                choices);
+            int room_number = std::stoi(targetRoom.roomNumber);
+            const int index = m_roomAllotmentEngine->is_room_booking_allowed(room_number)?1:0;
+            dialog.SetSelection(index);
+            // Show modal and check if user clicked OK
+            // Show modal and check if user clicked OK
+            if (dialog.ShowModal() == wxID_OK) {
+                wxString selected = dialog.GetStringSelection();
+                bool is_allowed= selected == "Block"?false:true;
+                
+                m_roomAllotmentEngine->allow_room_booking(room_number, is_allowed);
+                std::string allowed_str = is_allowed?"Vacant":"Not Allowed";
+                targetRoom.buttonControl->SetLabel(wxString::Format("%s\n(%s)", targetRoom.roomNumber, allowed_str)); 
+                
+                if(is_allowed){
+                    targetRoom.buttonControl->SetBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
+                }else{
+                    targetRoom.buttonControl->SetBackgroundColour(*wxRED);
                 }
+                 
 
-                // Trigger interface sizing updates in case name string text lengths alter bounding calculations
-                //this->Layout(); //FIXME handle this
+                //wxMessageBox("You chose: " + selected, "Result");
             }
+           
         }
         event.Skip();
     }

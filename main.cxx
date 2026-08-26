@@ -45,7 +45,7 @@ private:
     std::unique_ptr<room_grid> m_rooms_view;
     //allotment_handler m_allotmentHandler; //may be we need to move it room ui only
     std::shared_ptr<allotment_handler> m_allotmentHandler = std::make_shared<allotment_handler>();
-    std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine;
+    std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine = std::make_shared<RoomAllotmentEngine>(generate_block_wise_room());
 };
  
 enum
@@ -95,7 +95,19 @@ MyFrame::MyFrame()
     m_listView = std::make_unique<ListView>(tabOne, wxID_ANY, wxDefaultPosition, wxSize(400, 300));
     // 4. Create the second tab page content
     wxPanel *tabTwo = new wxPanel(notebook, wxID_ANY);
-    m_rooms_view = std::make_unique<room_grid>(tabTwo, parse_file());
+    const auto rooms_config = room_config_parser();
+    assert(rooms_config.size() > 0);
+    for(const auto& i : rooms_config){
+        std::println("{}",i.to_string());
+    }
+    
+
+   
+    m_roomAllotmentEngine->config_rooms(rooms_config);
+     std::println("room config {}, blocked in engine {}", 
+        rooms_config.size(), m_roomAllotmentEngine->get_blocked_room().size());
+    
+    m_rooms_view = std::make_unique<room_grid>(tabTwo, parse_file(), m_roomAllotmentEngine);
     pre_fill_room_view(this->m_allotmentHandler, m_rooms_view.get());
     // wxStaticText* text2 = new wxStaticText(tabTwo, wxID_ANY, "Welcome to Tab 2!", wxPoint(20, 20));
 
@@ -144,17 +156,19 @@ MyFrame::MyFrame()
                         auto v = alloted_person{person};
                         v.room_number = -1;
                         m_listView->update_person_list( v);
-                        wxMessageBox(person.get_name(), "Success", wxOK | wxICON_INFORMATION, this);
                     }
+                     
                 }else{
                 if(this->m_allotmentHandler->allot_room(person)){
                     this->m_roomAllotmentEngine->assign_room(person, person.room_number);
                     this->m_rooms_view->assign_room(person.room_number, person.get_name());
-                    m_listView->update_person_list(person);
-                    wxMessageBox(person.get_name(), "Success", wxOK | wxICON_INFORMATION, this);
+                   
+                   
                 }
+                 m_listView->update_person_list(person);
+                
                 }
-               
+               wxMessageBox(person.get_name(), "Success", wxOK | wxICON_INFORMATION, this);
                
                  });
 
@@ -173,13 +187,17 @@ void MyFrame::OnAbout(wxCommandEvent& event)
 }
  
 
+//TODO make it configurable to load male female and without confirm
 void MyFrame::OnOpen(wxCommandEvent& WXUNUSED(event)){
     const auto persons = read_persons(); 
-    const auto rooms_block = generate_block_wise_room();
-    m_roomAllotmentEngine = std::make_shared<RoomAllotmentEngine>(rooms_block, persons);
+    //only male and confirmed
+    const auto male_confirmed = persons | std::views::filter([](const Person &p){
+        return p.is_male() && !p.get_conf_no().empty();
+    }) | std::ranges::to<std::vector<Person>>();
+   m_roomAllotmentEngine->pre_allocate_rooms(male_confirmed);
     for(const auto& [key, v]:m_allotmentHandler->get_alloted_persons()){
         m_roomAllotmentEngine->assign_room(v, key);
     }
-    m_listView->populateListView(m_allotmentHandler->updated_with_alloted_person(persons),
+    m_listView->populateListView(m_allotmentHandler->updated_with_alloted_person(male_confirmed),
     m_roomAllotmentEngine, m_allotmentHandler); 
 }
