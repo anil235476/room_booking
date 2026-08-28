@@ -48,8 +48,6 @@ class ListView : public wxListCtrl
 {
     friend class summary;
     private:
-       // InfoPanel* m_infoPanel;
-
         summary* m_summary;
 
         wxSearchCtrl* m_searchCtrl;
@@ -61,7 +59,6 @@ class ListView : public wxListCtrl
         filters applied_filters;
         wxButton* m_button_remove_filter;
        
-        // bool chowki_flag_checked{false};
         int m_sortColumn{-1};
         bool m_sortAscending{true};
 
@@ -104,8 +101,6 @@ class ListView : public wxListCtrl
     }
 
 
-
-
     void refreshListView(){
             
             const auto len =   filtered_item_list_size();//m_filteredItems.size();
@@ -134,7 +129,7 @@ class ListView : public wxListCtrl
             *p = person;
         }
         refreshListView();
-        m_summary->do_update(this);
+        m_summary->do_update();
     }
     
 
@@ -147,7 +142,7 @@ class ListView : public wxListCtrl
             m_allItems = persons;
             m_filteredItems = persons;
             refreshListView();
-            m_summary->do_update(this);
+            m_summary->do_update();
             m_roomAllotmentEngine = engine;
             m_allotmentHandler = alltoment_handler;
             
@@ -188,38 +183,30 @@ class ListView : public wxListCtrl
         {
             wxBoxSizer *mainSizer = new wxBoxSizer(wxVERTICAL);
             wxBoxSizer *filterBarSizer = new wxBoxSizer(wxHORIZONTAL);
-            m_summary = new summary(parent);
-            wxBoxSizer *infoSizer = new wxBoxSizer(wxHORIZONTAL);
-            //infoSizer->Add(m_summary, 0, wxEXPAND | wxALL, 5);
-            //m_infoPanel = new InfoPanel(parent);
-            //wxPanel *infoPanel = new wxPanel(parent, wxID_ANY);
-            //infoPanel->SetBackgroundColour(wxColour(0, 0, 128));
-            //wxBoxSizer *infoSizer = new wxBoxSizer(wxHORIZONTAL);
-            //infoSizer->Add(infoPanel, 0, wxEXPAND | wxALL, 5);
+            m_summary = new summary(parent, this);
+           
+          
              m_button_remove_filter = new wxButton(parent, wxID_ANY, "Remove Filter" );
              m_button_remove_filter->Bind(wxEVT_BUTTON, &ListView::onAllotedRoomFilter, this);
 
-            //  auto chowki = new wxCheckBox(parent, wxID_ANY, "Chowki" );
-            // chowki->Bind(wxEVT_CHECKBOX, &ListView::onChowkiCheckFilter, this);
          
-            // Assemble filter bar layout
             filterBarSizer->Add(m_searchCtrl, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
             filterBarSizer->Add(m_button_remove_filter, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
-            // filterBarSizer->Add(chowki, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
+           
             filterBarSizer->Add(m_countLabel, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
-            // filterBarSizer->Add(m_categoryFilter, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
-            // filterBarSizer->Add(m_activeOnlyCheck, 0, wxALIGN_CENTER_VERTICAL);
+            
 
             // Add filter bar and data display grid
             mainSizer->Add(filterBarSizer, 0, wxEXPAND | wxALL, 10);
-            mainSizer->Add(this, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+            mainSizer->Add(this, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);//add list panel
      
-            infoSizer->Add(mainSizer, 1, wxEXPAND | wxALL, 0);
-            infoSizer->Add(m_summary, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+            wxBoxSizer *infoSizer = new wxBoxSizer(wxHORIZONTAL);
+            infoSizer->Add(mainSizer, 2, wxEXPAND | wxALL, 0); //list panel will take twice as much space as summary
+            infoSizer->AddSpacer(10);
+            infoSizer->Add(m_summary, 1, wxEXPAND | wxALL, 10);
 
             parent->SetSizerAndFit(infoSizer);
-            //m_infoPanel->Hide();
-            //SetSizer(mainSizer);
+        
         }
 
         void BindEvents(){

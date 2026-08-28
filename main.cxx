@@ -9,15 +9,21 @@
 #include "room_grid.h"
 #include "rooms_csv_file_parser.h"
 #include <ranges>
+#include <wx/msgdlg.h>
 
-void test(){
-    
-// std::vector<int> nums = {10, 20, 30, 40};
 
-//     for (auto&& [prev, curr] : nums | std::views::adjacent<2>) {
-//         std::cout << "Prev: " << prev << ", Curr: " << curr << '\n';
-//     }
 
+void check_and_confirm_previous_existing_data(wxWindow* parent){
+     //check allotment file if exists
+    if(util::is_old_allotment_records_exists()){
+        wxMessageDialog  dlg(parent, "Old Data Exists! Reset it?", "Reset Data", wxYES_NO|wxICON_WARNING);
+        auto const res = dlg.ShowModal();
+        if(res == wxID_YES){
+            //reset data now
+            std::println("resetting yes clicked ");
+            util::clean_old_allotment_records();
+        }
+    }
 }
 
 class MyApp : public wxApp
@@ -38,9 +44,11 @@ private:
     void OnAbout(wxCommandEvent& event);
     void OnOpen(wxCommandEvent& event);
     void OnSaveToFile(wxThreadEvent& event);
+    void ResetSetting(wxCommandEvent& event);
+    void check_and_confirm_previous_existing_data();
       
     std::unique_ptr<wxGrid> m_grid;
-    wxPanel* m_panel;
+    wxPanel* mainPanel;
     std::unique_ptr<ListView> m_listView;
     std::unique_ptr<room_grid> m_rooms_view;
     //allotment_handler m_allotmentHandler; //may be we need to move it room ui only
@@ -51,12 +59,15 @@ private:
 enum
 {
     ID_Load_files = 1,
-    ID_About = 2
+    ID_Reset = 3,
+    ID_About = 2,
 };
  
 bool MyApp::OnInit()
 {
-    test();
+    
+    check_and_confirm_previous_existing_data(nullptr);
+    
     MyFrame *frame = new MyFrame();
     frame->Show(true);
     return true;
@@ -84,7 +95,7 @@ MyFrame::MyFrame()
     print_alloted_persons(this->m_allotmentHandler);
 
     // 1. Create a root panel to properly handle background color and layout
-    wxPanel *mainPanel = new wxPanel(this, wxID_ANY);
+    mainPanel = new wxPanel(this, wxID_ANY);
 
     // 2. Instantiate the wxNotebook control
     wxNotebook *notebook = new wxNotebook(mainPanel, wxID_ANY);
@@ -122,6 +133,7 @@ MyFrame::MyFrame()
 
     wxMenu *menuFile = new wxMenu;
     menuFile->Append(ID_Load_files, "&Load File\tCtrl-L", "Load excel file");
+    menuFile->Append(ID_Reset, "&Reset", "Reset all the setting");
 
     menuFile->AppendSeparator();
     menuFile->Append(wxID_EXIT);
@@ -139,6 +151,7 @@ MyFrame::MyFrame()
     SetStatusText("Welcome to wxWidgets!");
 
     Bind(wxEVT_MENU, &MyFrame::OnOpen, this, ID_Load_files);
+    Bind(wxEVT_MENU, &MyFrame::ResetSetting, this, ID_Reset);
     Bind(wxEVT_MENU, &MyFrame::OnAbout, this, ID_About);
     Bind(wxEVT_MENU, &MyFrame::OnExit, this, wxID_EXIT);
 
@@ -200,4 +213,21 @@ void MyFrame::OnOpen(wxCommandEvent& WXUNUSED(event)){
     }
     m_listView->populateListView(m_allotmentHandler->updated_with_alloted_person(male_confirmed),
     m_roomAllotmentEngine, m_allotmentHandler); 
+}
+
+void MyFrame::ResetSetting(wxCommandEvent& WXUNUSED(event)){
+ //open the dialog box for asking the things which required to be reset
+    std::println("resetting ");
+  	wxMessageDialog  dlg(this, "All data of allotment will be removed from application", "Reset Data", wxYES_NO|wxICON_WARNING);
+    auto const res = dlg.ShowModal();
+    if(res == wxID_YES){
+        //reset data now
+        std::println("resetting yes clicked ");
+    }
+ 
+}
+
+void  MyFrame::check_and_confirm_previous_existing_data(){
+   
+
 }

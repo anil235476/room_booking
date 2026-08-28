@@ -3,27 +3,37 @@
 #include "listview.h"
 #include <algorithm>
 
- summary::summary(wxWindow *parent) : wxPanel(parent, wxID_ANY)
+ summary::summary(wxWindow *parent, ListView* view) :wxPanel(parent, wxID_ANY),
+                        m_view{view}
+
     {
-       // SetBackgroundColour(wxColour(128, 128, 128));
+      
         wxStaticText *headerText = new wxStaticText(this, wxID_ANY, "Registration Summary",
                                                     wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER);
-        // wxFont headerFont = headerText->GetFont();
-        // headerFont.SetFractionalPointSize(14);
-        // headerFont.SetWeight(wxFONTWEIGHT_BOLD);
-        // headerText->SetFont(headerFont);
+                                                    // Create a modern, clean aesthetic font
+        wxFont headerFont(wxFontInfo(18) // Font size in points
+            .FaceName("Segoe UI")        // Clean modern font family (or "Helvetica" / "Sans")
+            .Bold()                      // Make it stand out as a header
+            .AntiAliased());             // Smoother text rendering
+
+        // Apply the font to the static text control
+        if (headerFont.IsOk()) {
+            headerText->SetFont(headerFont);
+        }       
+
+        headerText->SetForegroundColour(*wxBLACK);
+
+        // Optionally change text color for better visual hierarchy/aesthetics
+       // headerText->SetForegroundColour(wxColour(45, 55, 72)); // Soft dark slate color
 
         wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
-        sizer->Add(headerText, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, 15);
+        sizer->Add(headerText, 0, wxALL | wxALIGN_LEFT, 10);
 
         // Create a flexible grid sizer: 2 columns (Label and Value), 10px vertical gap, 15px horizontal gap
         wxFlexGridSizer *gridSizer = new wxFlexGridSizer(2, 10, 15);
 
         // Make the second column (the values column) growable so it fills space nicely
         //gridSizer->AddGrowableCol(1, 1);
-
-        // Define fonts for styling labels vs values
-       
 
         // 1. attended male
         m_attended_male = set_button_and_label("Attended Male:", gridSizer );
@@ -42,6 +52,7 @@
 
         SetSizerAndFit(sizer);
         bind_buttons_click();
+        SetBackgroundColour(wxColor(255, 255, 255));
 
     }
 
@@ -64,7 +75,6 @@
 
         void operator()(const alloted_person& p){
             if(p.is_room_alloted()) {
-                std::println("ttoal attended {}", total_atteded_male);
                 total_atteded_male++;
                 if(p.is_chowki_required()){
                     total_chowki++;
@@ -84,14 +94,10 @@
         }
     };
 
-    void summary::do_update(ListView* view){
-        std::println("total filtered items {}", view->m_filteredItems.size());
-        auto [i, data]  = std::ranges::for_each(view->m_filteredItems, summary_data1());
+    void summary::do_update(){
+        auto [i, data]  = std::ranges::for_each(m_view->m_filteredItems, summary_data1());
         const auto converted = data.convert_to();
-        std::println("data value {}, {}", data.total_atteded_male, converted.attending_male_count);
         update_summary_data(converted);
-        this->view = view;
-
     }
 
     void summary::update_summary_data(summary_data const& v){
@@ -104,14 +110,15 @@
     }
 
 
-
-
     wxButton* summary::set_button_and_label( std::string label_text, wxFlexGridSizer *gridSizer){
          wxFont labelFont = this->GetFont();
         labelFont.SetWeight(wxFONTWEIGHT_BOLD);
         auto nameLabel = new wxStaticText(this, wxID_ANY, label_text);
         nameLabel->SetFont(labelFont);
+        nameLabel->SetForegroundColour(*wxBLACK);
         auto button = new wxButton(this, wxID_ANY, label_text);
+        button->SetBackgroundColour(*wxLIGHT_GREY);
+        button->SetForegroundColour(*wxBLUE); 
         gridSizer->Add(nameLabel, 0, wxALIGN_CENTER_VERTICAL | wxALIGN_LEFT);
         gridSizer->Add(button, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
         return button;
@@ -121,29 +128,29 @@
         m_attended_male->Bind(wxEVT_BUTTON, [this](wxCommandEvent &event){
             filters v;
             v.total_alloted = true;
-            this->view->set_filter(v);
+            this->m_view->set_filter(v);
         });
 
         new_male->Bind(wxEVT_BUTTON, [this](wxCommandEvent &event){
             filters v;
             v.attending_new_male = true;
-            this->view->set_filter(v);
+            this->m_view->set_filter(v);
         });
 
         old_male->Bind(wxEVT_BUTTON, [this](wxCommandEvent &event){
             filters v;
             v.attending_old_male = true;
-            this->view->set_filter(v);
+            this->m_view->set_filter(v);
         });
         male_server->Bind(wxEVT_BUTTON, [this](wxCommandEvent &event){
             filters v;
             v.male_server = true;
-            this->view->set_filter(v);
+            this->m_view->set_filter(v);
         });
          total_chowki->Bind(wxEVT_BUTTON, [this](wxCommandEvent &event){
             filters v;
             v.chowki = true;
-            this->view->set_filter(v);
+            this->m_view->set_filter(v);
         });
         
 

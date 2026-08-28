@@ -22,7 +22,7 @@ private:
     wxButton *new_male; 
     wxButton *old_male;;
     wxButton *male_server;
-    ListView* view{nullptr};
+    ListView* m_view{nullptr};
 
     wxButton* set_button_and_label( std::string label_text, wxFlexGridSizer *gridSizer);
     void update_summary_data(summary_data const& v);
@@ -30,8 +30,8 @@ private:
     void bind_buttons_click();
 
 public:
-    summary(wxWindow *parent);
-    void do_update(ListView* view);
+    summary(wxWindow *parent, ListView* view);
+    void do_update();
 
    
 };
