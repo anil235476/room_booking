@@ -69,7 +69,7 @@ CustomDialog::CustomDialog(wxWindow *parent, wxWindowID id, const wxString &titl
     sizer->Add(gridSizer, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 20);
 
     wxBoxSizer *buttonSizer = new wxBoxSizer(wxHORIZONTAL);
-    m_saveToFileButton = new wxButton(this, wxID_ANY, "Save");
+    m_saveToFileButton = new wxButton(this, wxID_OK, "Save");
 
     //auto m_btn_ok = new wxButton(this, wxID_OK, wxT("OK"));
     
@@ -132,7 +132,7 @@ void CustomDialog::PopulatePersonInfo(const alloted_person &person, int room)
     // this->Layout();
 }
 
-void CustomDialog::OnSaveToFile(wxCommandEvent &event)
+void CustomDialog::OnSaveToFile(wxCommandEvent &evt)
 {
 
     {
@@ -140,6 +140,7 @@ void CustomDialog::OnSaveToFile(wxCommandEvent &event)
         auto alloted_person = this->get_saved_info();
         event->SetPayload(alloted_person);
         wxPostEvent(GetParent(), *event); // fIxme: remove dynamice event
+        evt.Skip();
       
     }
 }

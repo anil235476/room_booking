@@ -17,6 +17,7 @@ add_subdirectory(wxWidgets)
 
 
 add_executable(room_allocation
+	room_csv_file_parser.cpp
 	Person.cxx
 	# room_assignment_engine.cxx
 	room_assignment_engine_v2.cxx
@@ -24,7 +25,7 @@ add_executable(room_allocation
 	utility.cxx
 	room_block_helper.cpp
 	FileDialog.cpp
-	room_csv_file_parser.cpp
+	room_config_dialog.cpp
 	custom_info_dialog.cpp
 	summary.cpp
 	allotment_handler.cpp

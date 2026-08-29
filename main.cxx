@@ -45,7 +45,6 @@ private:
     void OnOpen(wxCommandEvent& event);
     void OnSaveToFile(wxThreadEvent& event);
     void ResetSetting(wxCommandEvent& event);
-    void check_and_confirm_previous_existing_data();
       
     std::unique_ptr<wxGrid> m_grid;
     wxPanel* mainPanel;
@@ -87,7 +86,7 @@ void pre_fill_room_view(std::shared_ptr<allotment_handler> allotment, room_grid*
 }
 
 MyFrame::MyFrame()
-    : wxFrame(nullptr, wxID_ANY, "Hello World")
+    : wxFrame(nullptr, wxID_ANY, "Hello World", wxDefaultPosition, wxSize(800, 600))
 {
 
     assert(parse_file().size() == 9);
@@ -225,9 +224,4 @@ void MyFrame::ResetSetting(wxCommandEvent& WXUNUSED(event)){
         std::println("resetting yes clicked ");
     }
  
-}
-
-void  MyFrame::check_and_confirm_previous_existing_data(){
-   
-
 }

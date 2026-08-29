@@ -10,6 +10,7 @@
 #include <format>
 #include <span> 
 
+//TODO need to handle for server allotment case
 
     std::vector<int> RoomAllotmentEngine::find_expected_blocks(Person const& p) const{
 
@@ -88,12 +89,15 @@
                           { return p.get_age(); });
 
         const auto total_booking = booked_persons.size();
-        auto block_rooms_count_arr = this->block_wise_rooms | std::views::values | std::views::transform([](const auto &v)
-                                                                                                         { return v.size(); });
+
+
+        auto block_rooms_count_arr = this->allowed_block_wise_rooms | std::views::values 
+                   |std::views::transform([](const auto &v){ return v.size(); });
+
         const auto total_rooms = std::accumulate(block_rooms_count_arr.begin(), block_rooms_count_arr.end(), 0);
         std::println("total rooms {0}", total_rooms);
         std::println("total booking last age {0}, size = {1}", booked_persons.crbegin()->get_age(), booked_persons.size());
-        assert(total_rooms == 70); // FIXME : remove it
+        //assert(total_rooms == 70); // FIXME : remove it
         this->reset();
         if (total_booking >= total_rooms)
         {
@@ -110,7 +114,7 @@
 
             { // FIXME: it is test remove it soon
                 std::println("allowed ages {0}, total room = {1}", this->allowed_age, running_totol_rooms);
-                const int total_block = this->block_wise_rooms.size();
+                const int total_block = this->allowed_block_wise_rooms.size();
                 assert(this->allowed_age[total_block - 1] == booked_persons.crbegin()->get_age());
             }
         }
@@ -169,7 +173,7 @@
                         alloted_room_index = alloted_block->second.size();
                 }
                 
-                if(unblocked_room_count(this->block_wise_rooms.at(*first)) > alloted_room_index){
+                if(unblocked_room_count(this->allowed_block_wise_rooms.at(*first)) > alloted_room_index){
                     //FIXME review this, above and next call seems to be dupliction of same info
                     return next_possible_room_number(this->block_wise_rooms.at(*first), alloted_room_index);
                 }
@@ -249,23 +253,20 @@
        
      }
 
-     bool RoomAllotmentEngine::config_rooms(std::vector<Room> const& rooms)
+     bool RoomAllotmentEngine::process_after_blocking_config_room()
      {
-        // auto room_views = this->block_wise_rooms | std::views::values | std::views::join;
-
-         for (auto const &r : rooms)
+         // make allowed_block_room
+         allowed_block_wise_rooms.clear();
+         for (const auto &[k, v] : this->block_wise_rooms)
          {
-            const auto block = this->find_block_number(r.get_number());
-            if(auto iter = std::ranges::find_if(this->block_wise_rooms[block], [r](const auto& room){
-                return r.get_number() == room.get_number();
-            }); iter != this->block_wise_rooms[block].end()){
-                *iter = r;
-            }else{
-                assert(false);
-            }
+             allowed_block_wise_rooms[k] = v | std::views::filter([](const Room &r)
+                                                                  { return !r.is_blocked_for_booking(); }) |
+                                           std::ranges::to<std::vector<Room>>();
          }
          return true;
      }
+
+   
 
      std::vector<Room> RoomAllotmentEngine::get_blocked_room() const{
          auto room_views = this->block_wise_rooms | std::views::values | std::views::join;

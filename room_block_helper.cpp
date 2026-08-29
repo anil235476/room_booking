@@ -17,8 +17,10 @@ std::map<int, std::vector<Room>> generate_block_wise_room(){
     }) | std::ranges::to<std::map<int, std::vector<Room>>>();
     
     return result;
-
 }
+
+
+
 
 
 std::vector<Person> generate_total_person_impl(std::string const& path){
