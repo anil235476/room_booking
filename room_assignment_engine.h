@@ -39,7 +39,7 @@ private:
         RoomAllotmentEngine(std::map<int, std::vector<Room>> const &block_wise_rooms,
                             std::vector<Person> booked_persons);
         bool pre_allocate_rooms(std::vector<Person> booked_persons);
-        int get_pre_allocated_room(Person const &person) const;
+        std::vector<Room> get_pre_allocated_room(Person const &person) const;
         bool assign_room(Person const &person, int room_number);
         bool unassigned_room(int room_number);
         bool allow_room_booking(int number, bool allow);

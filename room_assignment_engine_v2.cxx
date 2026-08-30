@@ -146,43 +146,71 @@
         });
     }
 
-    int next_possible_room_number(std::span<const Room> rooms, int index){
-        auto unblock_room = [](const Room& r){
-            return !r.is_blocked_for_booking();};
-        if( auto iter = std::ranges::find_if(rooms.subspan(index), unblock_room ); 
-                    iter != rooms.end()){
-                return iter->get_number();
+    
+    std::vector<Room> filter_not_alloted(std::vector<Room> to_be_alloted, 
+        std::vector<Room> alloted){
+            std::ranges::sort(to_be_alloted, std::less<>{}, [](const Room& r){
+                return r.get_number();
+            });
+
+            std::ranges::sort(alloted, std::less<>{}, [](const Room& r){
+                return r.get_number();
+            });
+            std::vector<Room> iRet;
+            int first_range = 0;
+            int second_range = 0;
+            const int first_range_last = to_be_alloted.size();
+            const int second_range_last = alloted.size();
+            while(first_range < first_range_last){
+                while(second_range< second_range_last && 
+                    to_be_alloted[first_range] == alloted[second_range]){
+                    first_range++;
+                    second_range++;
+                }
+                if(first_range < first_range_last){
+                    iRet.push_back(to_be_alloted[first_range]);
+                    first_range++;
+                }
+                
             }
 
-        throw std::runtime_error{"next possible roon not found"};
-        
-    }
+            return iRet;
+
+        }
 
 
     //FIXME: this also  takes block and room number, block number is ignored.
     //but it is useful info for further processing.
-    int RoomAllotmentEngine::get_pre_allocated_room(Person const& person) const{
+    std::vector<Room> RoomAllotmentEngine::get_pre_allocated_room(Person const& person) const{
         const auto blocks = this->find_expected_blocks(person);
         std::println("expected blocks in pre_allocated {0}", blocks);
         auto first = blocks.begin();
         auto last = blocks.end();
+        std::vector<Room> rooms;
         while(first != last){
-                int alloted_room_index = 0;
+                std::vector<Room> alloted_rooms;
                 if(auto alloted_block =  this->alloted_rooms.find(*first); 
                     alloted_block != this->alloted_rooms.end()){
-                        alloted_room_index = alloted_block->second.size();
+                        alloted_rooms = alloted_block->second;
                 }
                 
-                if(unblocked_room_count(this->allowed_block_wise_rooms.at(*first)) > alloted_room_index){
-                    //FIXME review this, above and next call seems to be dupliction of same info
-                    return next_possible_room_number(this->block_wise_rooms.at(*first), alloted_room_index);
+                if(alloted_rooms.size() < this->allowed_block_wise_rooms.at(*first).size()){
+                    //get the rooms which are not alloted
+                  auto available_rooms =   filter_not_alloted( 
+                    this->allowed_block_wise_rooms.at(*first), alloted_rooms);
+                  rooms.append_range(available_rooms);
                 }
+                
+                // if(unblocked_room_count(this->allowed_block_wise_rooms.at(*first)) > alloted_room_index){
+                //     //FIXME review this, above and next call seems to be dupliction of same info
+                //     return next_possible_room_number(this->allowed_block_wise_rooms.at(*first), alloted_room_index);
+                // }
                 first++;
         }
         
         // throw std::runtime_error("person not allowed - name = " + person.get_name() + ", age = " + std::to_string(person.get_age()));
        // not_allowed.push_back(person);
-        return -1;
+        return rooms;
 
     }
 

@@ -113,41 +113,63 @@ class ListView : public wxListCtrl
         }
 
     public:
-    void update_person_list(const alloted_person& person){
+       
+        void update_person_list(const alloted_person &person)
+        {
 
-        //check the data for alloted person and update
-        auto match = [person](const auto& v){
-            return person.is_same(v);
-        };
-        if(auto p = std::ranges::find_if(m_allItems, match ); p != m_allItems.end()){
-            std::println("update list adding to range {}", person.to_string());
-            *p = person;
-        }
+            // check the data for alloted person and update
+            auto match = [person](const auto &v)
+            {
+                return person.is_same(v);
+            };
+            auto p = std::ranges::find_if(m_allItems, match);
+            if (p != m_allItems.end())
+            {
+                std::println("update list adding to range {}", person.to_string());
+                *p = person;
+                if (auto p = std::ranges::find_if(m_filteredItems, match); p != m_filteredItems.end())
+                {
+                    std::println("update list adding to range {}", person.to_string());
+                    *p = person;
+                }
+            }else{
+                std::println("addition of new person ");
+                m_allItems.push_back(person);
+                m_filteredItems.push_back(person);
+            }
 
-        if(auto p = std::ranges::find_if(m_filteredItems, match ); p != m_filteredItems.end()){
-            std::println("update list adding to range {}", person.to_string());
-            *p = person;
-        }
-        refreshListView();
-        m_summary->do_update();
-    }
-    
-
-    public:
-
-        
-        void populateListView(const std::vector<alloted_person> &persons, 
-            std::shared_ptr<RoomAllotmentEngine> engine,
-             std::shared_ptr<allotment_handler> alltoment_handler ){
-            m_allItems = persons;
-            m_filteredItems = persons;
             refreshListView();
             m_summary->do_update();
-            m_roomAllotmentEngine = engine;
-            m_allotmentHandler = alltoment_handler;
-            
         }
-        
+
+        void populateListView(const std::vector<alloted_person> &persons)
+        {
+            if (!m_allItems.empty())
+            {
+                // if item already contain
+                wxMessageDialog dlg(this, 
+                    "Old Data Exists! Select Yes for reset, Select No for merge with existing?", "Reset Data", 
+                    wxNO_DEFAULT | wxYES_NO | wxICON_WARNING);
+                auto const res = dlg.ShowModal();
+                if (res == wxID_YES)
+                {
+                    // reset data now
+                    std::println("resetting yes clicked ");
+                    m_allItems = persons;
+                    m_filteredItems = persons;
+                    //util::clean_old_allotment_records();
+                }else{
+                    m_allItems.append_range(persons);
+                    m_filteredItems.append_range(persons);
+                }
+            }else{
+                m_allItems = persons;
+                m_filteredItems = persons;
+            }
+           
+            refreshListView();
+            m_summary->do_update();
+        }
 
         ListView(wxWindow* parent, wxWindowID id = wxID_ANY, const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxDefaultSize, long style = wxLC_REPORT | wxLC_SINGLE_SEL)
         : wxListCtrl(parent, id, pos, size, wxLC_REPORT | wxLC_VIRTUAL){
@@ -176,6 +198,15 @@ class ListView : public wxListCtrl
             SetupLayout(parent);
             BindEvents();
 
+        }
+
+        void register_room_allotment_engine(std::shared_ptr<RoomAllotmentEngine> engine,
+                                            std::shared_ptr<allotment_handler> alltoment_handler)
+        {
+            assert(!m_roomAllotmentEngine);
+            assert(!m_allotmentHandler);
+            m_roomAllotmentEngine = engine;
+            m_allotmentHandler = alltoment_handler;
         }
 
     private:
@@ -217,11 +248,6 @@ class ListView : public wxListCtrl
             Bind(wxEVT_LIST_ITEM_SELECTED, &ListView::OnItemSelected, this);
             Bind(wxEVT_LIST_COL_CLICK, &ListView::OnColumnClick, this);
         }
-
-        // void onChowkiCheckFilter(wxCommandEvent &event){
-        //     chowki_flag_checked = event.IsChecked();
-        //     refreshListView();
-        // }
 
         void onAllotedRoomFilter(wxCommandEvent &event)
         {
@@ -313,14 +339,18 @@ class ListView : public wxListCtrl
         const auto &selectedPerson = get_index_item(index);//m_filteredItems[index];
         std::print("Item selected at index: {0}, age {1}", index, selectedPerson.get_age());
         //FIXME: if selected person has room then , button shlould be there for updating.
-        const auto room = selectedPerson.room_number > 0? 
-                                selectedPerson.room_number
-                                : m_roomAllotmentEngine->get_pre_allocated_room(selectedPerson);
-        
+
+        std::vector<Room> available_rooms;
+        int room = selectedPerson.room_number;
+        if(room < 1){
+            available_rooms = m_roomAllotmentEngine->get_pre_allocated_room(selectedPerson);
+            room = available_rooms[0].get_number();
+        }
+       
         std::print("Item room number: {0}", room);
        
 
-        CustomDialog dlg(GetParent(), wxID_ANY, wxT("Assign Room"));
+        CustomDialog dlg(GetParent(), wxID_ANY, wxT("Assign Room"), available_rooms);
 
  
         dlg.PopulatePersonInfo(selectedPerson,room);

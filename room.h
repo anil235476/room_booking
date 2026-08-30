@@ -39,6 +39,10 @@ public:
         return *this;
     }
 
+    bool operator==(const Room& other) const{
+        return get_number() == other.get_number();
+    }
+
     int get_number() const{
         return this->number;
     }

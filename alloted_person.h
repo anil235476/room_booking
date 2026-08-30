@@ -10,7 +10,10 @@ struct alloted_person : public Person{
     alloted_person(std::string name, int age, std::string conf, 
         int room_number, std::string comments, bool is_chowki ):Person{name, age, conf, std::string{},
         std::string{},"male"},room_number{room_number}, comments{comments}, is_chowki{is_chowki}{
-
+        }
+     alloted_person(std::string name, int age, std::string conf, std::string city,
+        int room_number, std::string comments, bool is_chowki ):Person{name, age, conf, std::string{},
+        city,"male"},room_number{room_number}, comments{comments}, is_chowki{is_chowki}{
         }
     std::string to_string() const{
         return  std::format("name = {}, age = {}, conf = {}, room = {}", 

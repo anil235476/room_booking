@@ -10,6 +10,7 @@
 #include "rooms_csv_file_parser.h"
 #include <ranges>
 #include <wx/msgdlg.h>
+#include "custom_info_dialog.h"
 
 
 
@@ -43,6 +44,7 @@ private:
     void OnExit(wxCommandEvent& event);
     void OnAbout(wxCommandEvent& event);
     void OnOpen(wxCommandEvent& event);
+    void OnAdd(wxCommandEvent& event);
     void OnSaveToFile(wxThreadEvent& event);
     void ResetSetting(wxCommandEvent& event);
       
@@ -53,6 +55,7 @@ private:
     //allotment_handler m_allotmentHandler; //may be we need to move it room ui only
     std::shared_ptr<allotment_handler> m_allotmentHandler = std::make_shared<allotment_handler>();
     std::shared_ptr<RoomAllotmentEngine> m_roomAllotmentEngine = std::make_shared<RoomAllotmentEngine>(generate_block_wise_room());
+    wxPanel *tabOne;
 };
  
 enum
@@ -60,6 +63,7 @@ enum
     ID_Load_files = 1,
     ID_Reset = 3,
     ID_About = 2,
+    ID_ADD = 4,
 };
  
 bool MyApp::OnInit()
@@ -100,9 +104,10 @@ MyFrame::MyFrame()
     wxNotebook *notebook = new wxNotebook(mainPanel, wxID_ANY);
 
     // 3. Create the first tab page content
-    wxPanel *tabOne = new wxPanel(notebook, wxID_ANY);
+    tabOne = new wxPanel(notebook, wxID_ANY);
     // wxStaticText* text1 = new wxStaticText(tabOne, wxID_ANY, "Welcome to Tab 1!", wxPoint(20, 20));
     m_listView = std::make_unique<ListView>(tabOne, wxID_ANY, wxDefaultPosition, wxSize(400, 300));
+    m_listView->register_room_allotment_engine(m_roomAllotmentEngine, m_allotmentHandler);
     // 4. Create the second tab page content
     wxPanel *tabTwo = new wxPanel(notebook, wxID_ANY);
     const auto rooms_config = room_config_parser();
@@ -132,7 +137,9 @@ MyFrame::MyFrame()
 
     wxMenu *menuFile = new wxMenu;
     menuFile->Append(ID_Load_files, "&Load File\tCtrl-L", "Load excel file");
+    menuFile->Append(ID_ADD, "&Add", "Manual Add");
     menuFile->Append(ID_Reset, "&Reset", "Reset all the setting");
+
 
     menuFile->AppendSeparator();
     menuFile->Append(wxID_EXIT);
@@ -150,9 +157,21 @@ MyFrame::MyFrame()
     SetStatusText("Welcome to wxWidgets!");
 
     Bind(wxEVT_MENU, &MyFrame::OnOpen, this, ID_Load_files);
+    Bind(wxEVT_MENU, &MyFrame::OnAdd, this, ID_ADD);
     Bind(wxEVT_MENU, &MyFrame::ResetSetting, this, ID_Reset);
     Bind(wxEVT_MENU, &MyFrame::OnAbout, this, ID_About);
     Bind(wxEVT_MENU, &MyFrame::OnExit, this, wxID_EXIT);
+
+    Bind(wxEVT_THREAD, [this](wxThreadEvent &event){
+        //it is receivd to add the student in the list
+        std::println("event recevdd from thread ");
+        const auto v = event.GetInt();
+        assert(v == 0);
+        const auto person = event.GetPayload<alloted_person>();
+        assert(!person.is_room_alloted());
+        m_listView->update_person_list( person);
+        //FIxME: need to check for allotmentEngine update
+    });
 
     // this even come from info_panel UI
     tabOne->Bind(wxEVT_THREAD, [this](wxThreadEvent &event)
@@ -199,6 +218,12 @@ void MyFrame::OnAbout(wxCommandEvent& event)
 }
  
 
+void MyFrame::OnAdd(wxCommandEvent& WXUNUSED(event)){
+    CustomDialog dlg(this, wxID_ANY, wxT("Add Student"), std::vector<Room>{});
+    int result = dlg.ShowModal();
+
+}
+
 //TODO make it configurable to load male female and without confirm
 void MyFrame::OnOpen(wxCommandEvent& WXUNUSED(event)){
     const auto persons = read_persons(); 
@@ -210,8 +235,7 @@ void MyFrame::OnOpen(wxCommandEvent& WXUNUSED(event)){
     for(const auto& [key, v]:m_allotmentHandler->get_alloted_persons()){
         m_roomAllotmentEngine->assign_room(v, key);
     }
-    m_listView->populateListView(m_allotmentHandler->updated_with_alloted_person(male_confirmed),
-    m_roomAllotmentEngine, m_allotmentHandler); 
+    m_listView->populateListView(m_allotmentHandler->updated_with_alloted_person(male_confirmed)); 
 }
 
 void MyFrame::ResetSetting(wxCommandEvent& WXUNUSED(event)){
